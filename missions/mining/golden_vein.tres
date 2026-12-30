@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://missions/mission_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Golden vein"
+description = "A rich mine full of star gold."
+required_level = 4
+goal = 12
+xp = 90
+mine_size = Vector2i(50, 56)
+ore_chance = 0.26
+start_depth = 0.6

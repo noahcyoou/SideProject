@@ -1,0 +1,63 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://board/board_panel.gd" id="1"]
+[ext_resource type="Theme" path="res://shared/panel_theme.tres" id="2"]
+[ext_resource type="Script" path="res://missions/mission_data.gd" id="3"]
+[ext_resource type="Resource" path="res://missions/mining/quick_dig.tres" id="4"]
+[ext_resource type="Resource" path="res://missions/mining/deep_dig.tres" id="5"]
+[ext_resource type="Resource" path="res://missions/mining/golden_vein.tres" id="6"]
+
+[node name="BoardPanel" type="CanvasLayer"]
+layer = 2
+script = ExtResource("1")
+missions = Array[ExtResource("3")]([ExtResource("4"), ExtResource("5"), ExtResource("6")])
+
+[node name="Panel" type="PanelContainer" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -250.0
+offset_top = -136.0
+offset_right = 250.0
+offset_bottom = 156.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2")
+
+[node name="Rows" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Panel/Rows"]
+layout_mode = 2
+text = "BULLETIN BOARD"
+horizontal_alignment = 1
+
+[node name="Scroll" type="ScrollContainer" parent="Panel/Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Lists" type="VBoxContainer" parent="Panel/Rows/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MissionsTitle" type="Label" parent="Panel/Rows/Scroll/Lists"]
+layout_mode = 2
+text = "Missions"
+
+[node name="Missions" type="VBoxContainer" parent="Panel/Rows/Scroll/Lists"]
+layout_mode = 2
+
+[node name="RequestsTitle" type="Label" parent="Panel/Rows/Scroll/Lists"]
+layout_mode = 2
+text = "Customer requests"
+
+[node name="Requests" type="VBoxContainer" parent="Panel/Rows/Scroll/Lists"]
+layout_mode = 2
+
+[node name="Close" type="Button" parent="Panel/Rows"]
+layout_mode = 2
+text = "Close"

@@ -1,10 +1,11 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://ship/ship.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://b1b7q7bou6sq4" path="res://player/player.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://shared/interact_zone.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://ship/shop_panel.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://board/board_panel.tscn" id="6"]
 
 [sub_resource type="RectangleShape2D" id="Wide"]
 size = Vector2(352, 16)
@@ -58,12 +59,16 @@ position = Vector2(488, 180)
 shape = SubResource("Tall")
 
 [node name="ShopZone" parent="." instance=ExtResource("3")]
-position = Vector2(220, 160)
+position = Vector2(210, 160)
 prompt = "E: Open shop"
 
-[node name="MissionZone" parent="." instance=ExtResource("3")]
-position = Vector2(420, 160)
-prompt = "E: Go mining"
+[node name="BoardZone" parent="." instance=ExtResource("3")]
+position = Vector2(320, 160)
+prompt = "E: Bulletin board"
+
+[node name="BedZone" parent="." instance=ExtResource("3")]
+position = Vector2(430, 160)
+prompt = "E: Sleep"
 
 [node name="Message" type="Label" parent="."]
 offset_left = 120.0
@@ -71,11 +76,11 @@ offset_top = 52.0
 offset_right = 520.0
 offset_bottom = 76.0
 theme_override_font_sizes/font_size = 12
-text = "Walk to the right pad to go mining."
+text = "Choose a mission on the bulletin board (middle pad)."
 horizontal_alignment = 1
 
 [node name="Player" parent="." instance=ExtResource("2")]
-position = Vector2(320, 210)
+position = Vector2(320, 230)
 
 [node name="Camera" type="Camera2D" parent="."]
 position = Vector2(320, 180)
@@ -84,3 +89,15 @@ position = Vector2(320, 180)
 hint = "Move: WASD or arrows    Use: E"
 
 [node name="ShopPanel" parent="." instance=ExtResource("5")]
+
+[node name="BoardPanel" parent="." instance=ExtResource("6")]
+
+[node name="Night" type="CanvasLayer" parent="."]
+layer = 3
+
+[node name="Dark" type="ColorRect" parent="Night"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0)

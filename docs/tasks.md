@@ -28,10 +28,10 @@ Done when: you can mine, return, sell and go again.
 
 Done when: earnings and XP unlock a new weapon or upgrade.
 
-- [ ] A. Saving and loading
-- [ ] B. Alien customers who react to the prices you set
-- [ ] C. Bulletin board and customer requests
-- [ ] D. XP, levels and sleeping
+- [x] A. Saving and loading
+- [x] B. Alien customers who react to the prices you set
+- [x] C. Bulletin board and customer requests
+- [x] D. XP, levels and sleeping
 - [ ] E. Crafting recipes
 - [ ] F. Upgrade shops: weaponsmith, armourer, shipyard
 - [ ] G. You: design species and items, draw the shops, set up recipes

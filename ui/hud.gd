@@ -15,10 +15,14 @@ func _ready() -> void:
 
 
 func refresh() -> void:
-	money_label.text = "Money: %d" % GameState.money
+	money_label.text = "Day %d   Level %d   XP %d/%d   Money: %d" % [GameState.day, GameState.level, GameState.xp, GameState.xp_for_next_level(), GameState.money]
+	if GameState.is_rested:
+		money_label.text += "   Rested"
 	var text: String = "Backpack: %d/%d" % [GameState.backpack_count(), GameState.BACKPACK_SIZE]
 	if GameState.is_backpack_full():
 		text += "  FULL"
+	if GameState.current_mission != null:
+		text += "\nGoal: %d/%d" % [GameState.backpack_count(), GameState.current_mission.goal]
 	for item: ItemData in GameState.backpack:
 		text += "\n%s x%d" % [item.display_name, GameState.backpack[item]]
 	backpack_label.text = text

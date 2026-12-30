@@ -10,6 +10,8 @@ const TILE: int = 16
 @export_range(0.0, 1.0) var ore_chance: float = 0.2
 ## The materials that can appear. Add your own .tres files here.
 @export var materials: Array[ItemData] = []
+## How deep the top of the mine already is.
+@export_range(0.0, 1.0) var start_depth: float = 0.0
 
 @onready var rocks: Node2D = $Rocks
 @onready var player: Player = $Player
@@ -18,6 +20,13 @@ const TILE: int = 16
 
 
 func _ready() -> void:
+	# The mission from the board decides what the mine is like.
+	var mission: MissionData = GameState.current_mission
+	if mission != null:
+		size = mission.mine_size
+		ore_chance = mission.ore_chance
+		start_depth = mission.start_depth
+
 	var start: Vector2i = Vector2i(size.x / 2, 3)
 	build(start)
 
@@ -50,7 +59,7 @@ func build(start: Vector2i) -> void:
 			elif tile.distance_to(start) < 4.0:
 				continue # Keep the landing area empty.
 			elif noise.get_noise_2d(x, y) > -0.1:
-				var depth: float = float(y) / size.y
+				var depth: float = lerpf(start_depth, 1.0, float(y) / size.y)
 				add_rock(tile, pick_material(depth), true)
 
 
