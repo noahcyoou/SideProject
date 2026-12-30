@@ -11,3 +11,10 @@ offset_top = 32.0
 offset_right = 320.0
 offset_bottom = 58.0
 text = "The script has not run yet"
+
+[node name="StartHint" type="Label" parent="."]
+offset_left = 32.0
+offset_top = 64.0
+offset_right = 320.0
+offset_bottom = 90.0
+text = "Press Enter to start"

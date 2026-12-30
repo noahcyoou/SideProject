@@ -1,29 +1,88 @@
 # Task list
 
+Progress is named **Phase number + step letter**, for example "Phase 3 step B".
 The full plan is in the design document, in this folder.
 
-## Phase 0: Setup
+## Phase 0: Setup (done)
 
 Done when: the empty game runs on your computer, and that version is on GitHub.
 
-- [x] Create the Godot project
-- [x] Create the GitHub repository
-- [x] Move the design document into `docs/`
-- [x] Write the task list and Git guide
-- [x] Create the first scene and its script
-- [x] Press F5 in Godot and see the text
-- [x] Try it: change the text in `main/main.gd`, then press F5 again
-- [x] Commit and push
+- [x] A. Godot project and GitHub repository
+- [x] B. Project structure, task list and Git guide
+- [x] C. First scene and first script
+- [x] D. Commit and push
 
 ## Phase 1: Core loop
 
 Done when: you can mine, return, sell and go again.
 
-- [ ] Player movement (you, with guidance)
-- [ ] Placeholder art (you)
-- [ ] Materials and prices (you)
-- [ ] Mining (Claude)
-- [ ] Inventory (Claude)
-- [ ] Simple randomized level (Claude)
-- [ ] Shop: timer, selling, money (Claude)
-- [ ] Playtest (you)
+- [x] A. Player movement
+- [x] B. Materials and inventory
+- [x] C. Mining
+- [x] D. Simple randomized level
+- [x] E. Ship and shop: timer, selling, money
+- [x] F. Automatic test of the full loop
+- [ ] G. You: playtest, choose materials and prices, draw placeholder art
+
+## Phase 2: Shop and progression
+
+Done when: earnings and XP unlock a new weapon or upgrade.
+
+- [ ] A. Saving and loading
+- [ ] B. Alien customers who react to the prices you set
+- [ ] C. Bulletin board and customer requests
+- [ ] D. XP, levels and sleeping
+- [ ] E. Crafting recipes
+- [ ] F. Upgrade shops: weaponsmith, armourer, shipyard
+- [ ] G. You: design species and items, draw the shops, set up recipes
+
+## Phase 3: Combat and dungeons
+
+Done when: a full mini dungeon is fun to replay.
+
+- [ ] A. Health, damage and the death rule
+- [ ] B. First weapon and first enemy
+- [ ] C. More enemies
+- [ ] D. Mini dungeons made of rooms
+- [ ] E. Mini boss and rare materials
+- [ ] F. Teleporter
+- [ ] G. You: enemy designs and art, some rooms, playtest
+
+## Phase 4: Other perspectives
+
+Done when: each mission type is playable with its tutorial.
+
+- [ ] A. Side view: special package capture
+- [ ] B. TPS: delivery
+- [ ] C. FPS: bounty hunt
+- [ ] D. Every weapon in every perspective
+- [ ] E. Tutorials
+- [ ] F. You: art and level ideas for each, playtest
+
+## Phase 5: Act 1
+
+Done when: Act 1 is playable from start to finish.
+
+- [ ] A. Dialogue system
+- [ ] B. Story events
+- [ ] C. Three big bosses
+- [ ] D. You: dialogue, cutscene art, boss designs
+
+## Phase 6: Acts 2 and 3
+
+Done when: the whole story can be finished.
+
+- [ ] A. Helper robot
+- [ ] B. Act 2 missions and three bosses
+- [ ] C. Act 3 missions and three bosses
+- [ ] D. The scientist and the ending
+- [ ] E. You: story, art, levels, balance feedback
+
+## Phase 7: Polish and release
+
+Done when: someone new can play without your help.
+
+- [ ] A. Menus and settings
+- [ ] B. Bug fixes
+- [ ] C. Builds to share
+- [ ] D. You: sound and music, outside testers, store page art
