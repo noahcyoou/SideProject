@@ -78,7 +78,7 @@ func _on_bed_used() -> void:
 	tween.tween_interval(0.4)
 	tween.tween_property(night, "color:a", 0.0, 0.5)
 	await tween.finished
-	message.text = "Day %d. You feel rested: +25%% XP on your next mission." % GameState.day
+	message.text = "Day %d. You feel rested: +1 heart and +25%% XP on your next mission." % GameState.day
 	set_ship_active(true)
 
 

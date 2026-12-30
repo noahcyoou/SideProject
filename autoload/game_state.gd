@@ -7,7 +7,8 @@ signal changed
 
 const BACKPACK_SIZE: int = 12
 const MAX_REQUESTS: int = 3
-## A good sleep gives 25% more XP on the next mission.
+const BASE_HEALTH: int = 5
+## A good sleep gives one more heart and 25% more XP on the next mission.
 const RESTED_BONUS: float = 1.25
 
 ## "user://" is a folder Godot keeps for each game, outside the project.
@@ -136,6 +137,22 @@ func finish_mission() -> void:
 	can_open_shop = true
 	can_sleep = true
 	changed.emit()
+
+
+## You ran out of health: you lose what you were carrying, and nothing else.
+func fail_mission() -> void:
+	var lost: int = backpack_count()
+	backpack.clear()
+	mission_report = "You passed out and lost %d materials. Your money and XP are safe." % lost
+	is_rested = false
+	current_mission = null
+	can_open_shop = true
+	can_sleep = true
+	changed.emit()
+
+
+func max_health() -> int:
+	return BASE_HEALTH + (1 if is_rested else 0)
 
 
 ## Each level needs more XP than the one before.

@@ -58,6 +58,10 @@ func start_mission() -> void:
 func check_mining() -> void:
 	var player: Player = scene().get_node("Player")
 
+	# Enemies have their own test, so remove them here.
+	for enemy: Node in scene().get_node("Enemies").get_children():
+		enemy.queue_free()
+
 	# Dig down like a real player: hold the down key and the mine key.
 	var start_y: float = player.position.y
 	send_key(KEY_SPACE, true)

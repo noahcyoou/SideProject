@@ -12,3 +12,4 @@ xp = 90
 mine_size = Vector2i(50, 56)
 ore_chance = 0.26
 start_depth = 0.6
+enemy_count = 14

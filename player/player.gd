@@ -1,16 +1,30 @@
 class_name Player
 extends CharacterBody2D
 
+signal health_changed
+signal died
+
 ## Speed in pixels per second.
 @export var speed: float = 90.0
 ## Seconds between two hits while you hold the mine key.
 @export var mining_delay: float = 0.25
+## After a hit, nothing can hurt you for this long.
+@export var safe_seconds: float = 1.0
 
 var facing: Vector2 = Vector2.DOWN
 var time_until_next_hit: float = 0.0
+var health: int = 1
+var safe_time_left: float = 0.0
+## The push you get when something hurts you. It fades quickly.
+var knockback: Vector2 = Vector2.ZERO
 
 @onready var mining_ray: RayCast2D = $MiningRay
 @onready var drill: Sprite2D = $Drill
+@onready var attack_area: Area2D = $AttackArea
+
+
+func _ready() -> void:
+	health = GameState.max_health()
 
 
 # Godot calls this about 60 times per second. "delta" is the time since the last call.
@@ -18,16 +32,21 @@ func _physics_process(delta: float) -> void:
 	# get_vector() reads the four actions and gives one direction.
 	# Its length is never more than 1, so diagonals are not faster.
 	var direction: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = direction * speed
+	velocity = direction * speed + knockback
+	knockback = knockback.move_toward(Vector2.ZERO, 600.0 * delta)
 	move_and_slide()
 
 	if direction != Vector2.ZERO:
 		face(direction)
 
+	# Blink while nothing can hurt you.
+	safe_time_left = maxf(safe_time_left - delta, 0.0)
+	modulate.a = 0.4 if fmod(safe_time_left, 0.2) > 0.1 else 1.0
+
 	time_until_next_hit -= delta
 	if Input.is_action_pressed("mine") and time_until_next_hit <= 0.0:
 		time_until_next_hit = mining_delay
-		mine()
+		use_drill()
 
 
 ## Turns toward the closest of the four directions.
@@ -37,13 +56,32 @@ func face(direction: Vector2) -> void:
 	else:
 		facing = Vector2(0.0, signf(direction.y))
 	mining_ray.target_position = facing * 14.0
+	attack_area.position = facing * 12.0
 	drill.position = facing * 8.0
 	drill.rotation = facing.angle()
 
 
-## Hits the rock in front of the player, if there is one.
-func mine() -> void:
+## Hits what is in front of the player: enemies first, then rock.
+func use_drill() -> void:
+	var enemies: Array[Node2D] = attack_area.get_overlapping_bodies()
+	if not enemies.is_empty():
+		for enemy: Node2D in enemies:
+			if enemy is Enemy:
+				enemy.hit(facing)
+		return
+
 	mining_ray.force_raycast_update()
 	var target: Object = mining_ray.get_collider()
 	if target is Rock:
 		target.hit()
+
+
+func take_damage(amount: int, from: Vector2) -> void:
+	if safe_time_left > 0.0 or health <= 0:
+		return
+	health = maxi(health - amount, 0)
+	safe_time_left = safe_seconds
+	knockback = from.direction_to(position) * 180.0
+	health_changed.emit()
+	if health == 0:
+		died.emit()

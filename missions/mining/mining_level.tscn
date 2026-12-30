@@ -22,10 +22,12 @@ color = Color(0.13, 0.1, 0.17, 1)
 
 [node name="Rocks" type="Node2D" parent="."]
 
+[node name="Enemies" type="Node2D" parent="."]
+
 [node name="ExitZone" parent="." instance=ExtResource("3")]
 prompt = "E: Return to ship"
 
 [node name="Player" parent="." instance=ExtResource("2")]
 
 [node name="Hud" parent="." instance=ExtResource("4")]
-hint = "Move: WASD or arrows    Mine: hold Space"
+hint = "Move: WASD or arrows    Mine and fight: hold Space"

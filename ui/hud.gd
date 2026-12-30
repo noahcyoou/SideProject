@@ -6,6 +6,8 @@ extends CanvasLayer
 @onready var money_label: Label = $Money
 @onready var backpack_label: Label = $Backpack
 @onready var hint_label: Label = $Hint
+@onready var hearts: TextureRect = $Hearts
+@onready var lost_hearts: TextureRect = $LostHearts
 
 
 func _ready() -> void:
@@ -26,3 +28,18 @@ func refresh() -> void:
 	for item: ItemData in GameState.backpack:
 		text += "\n%s x%d" % [item.display_name, GameState.backpack[item]]
 	backpack_label.text = text
+
+
+## Missions call this to show the hearts. The ship doesn't need them.
+func follow_health(player: Player) -> void:
+	player.health_changed.connect(show_health.bind(player))
+	show_health(player)
+
+
+func show_health(player: Player) -> void:
+	# The heart picture repeats, so a wider box shows more hearts.
+	var heart_width: float = hearts.texture.get_width()
+	lost_hearts.size.x = heart_width * GameState.max_health()
+	lost_hearts.show()
+	hearts.size.x = heart_width * player.health
+	hearts.visible = player.health > 0
