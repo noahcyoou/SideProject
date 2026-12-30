@@ -31,7 +31,7 @@ func run() -> void:
 				in_rock = true
 	check("None start next to you", far_enough)
 	check("None start inside a rock", not in_rock)
-	check("You start with full health", player.health == 5)
+	check("You start with full health", player.health == 8)
 
 	# One enemy in an empty mine, so nothing else gets in the way.
 	clear_mine()
@@ -42,8 +42,10 @@ func run() -> void:
 	await wait(0.4)
 	check("It chases you when it sees you", enemy.position.x < 360.0)
 	await wait(1.4)
-	check("Touching it costs one heart", player.health == 4)
+	check("Touching it costs half a heart", player.health == 7)
 	await shot("enemy_hit")
+	var hud: CanvasLayer = scene().get_node("Hud")
+	check("The last heart is a half", hud.hearts.size.x == 42.0 and hud.lost_hearts.size.x == 48.0)
 	check("You get pushed away", player.position.x < 299.0)
 
 	# Fight back with the drill.
@@ -56,7 +58,7 @@ func run() -> void:
 	await wait(2.4)
 	send_key(KEY_SPACE, false)
 	check("Three hits defeat it", not is_instance_valid(enemy))
-	check("Fighting well costs at most one heart", player.health >= 3)
+	check("Fighting well costs at most half a heart more", player.health >= 6)
 
 	await check_loot(player)
 
@@ -87,7 +89,7 @@ func run() -> void:
 	# Sleeping gives one more heart.
 	GameState.sleep()
 	await start_mine()
-	check("Being rested gives an extra heart", scene().get_node("Player").health == 6)
+	check("Being rested gives an extra heart", scene().get_node("Player").health == 10)
 	await shot("mine_rested")
 
 

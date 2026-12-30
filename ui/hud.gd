@@ -38,8 +38,9 @@ func follow_health(player: Player) -> void:
 
 func show_health(player: Player) -> void:
 	# The heart picture repeats, so a wider box shows more hearts.
-	var heart_width: float = hearts.texture.get_width()
-	lost_hearts.size.x = heart_width * GameState.max_health()
+	# Health is in half hearts, so each point is half a picture.
+	var half_heart: float = hearts.texture.get_width() / 2.0
+	lost_hearts.size.x = half_heart * GameState.max_health()
 	lost_hearts.show()
-	hearts.size.x = heart_width * player.health
+	hearts.size.x = half_heart * player.health
 	hearts.visible = player.health > 0

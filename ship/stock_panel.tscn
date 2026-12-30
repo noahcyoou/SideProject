@@ -14,9 +14,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -300.0
-offset_top = -103.0
+offset_top = -70.0
 offset_right = 300.0
-offset_bottom = 115.0
+offset_bottom = 148.0
 grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("2")
@@ -40,7 +40,7 @@ text = "Your backpack"
 [node name="Amount" type="Label" parent="Panel/Rows/Header"]
 custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
-text = "On sale / you have"
+text = "In case / you have"
 
 [node name="Price" type="Label" parent="Panel/Rows/Header"]
 custom_minimum_size = Vector2(88, 0)

@@ -13,6 +13,7 @@ signal died
 
 var facing: Vector2 = Vector2.DOWN
 var time_until_next_hit: float = 0.0
+## Counted in half hearts.
 var health: int = 1
 var safe_time_left: float = 0.0
 ## The push you get when something hurts you. It fades quickly.

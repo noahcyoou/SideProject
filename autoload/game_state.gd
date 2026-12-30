@@ -7,7 +7,7 @@ signal changed
 
 const BACKPACK_SIZE: int = 12
 const MAX_REQUESTS: int = 3
-const BASE_HEALTH: int = 5
+const BASE_HEARTS: int = 4
 ## A good sleep gives one more heart and 25% more XP on the next mission.
 const RESTED_BONUS: float = 1.25
 
@@ -82,11 +82,11 @@ func set_price(item: ItemData, price: int) -> void:
 	changed.emit()
 
 
-## Sells one item at your price. Returns false when there is none left.
-func sell(item: ItemData) -> bool:
+## Sells one item. Returns false when there is none left.
+func sell(item: ItemData, price: int) -> bool:
 	if not remove_from_storage(item, 1):
 		return false
-	money += price_of(item)
+	money += price
 	changed.emit()
 	return true
 
@@ -151,8 +151,12 @@ func fail_mission() -> void:
 	changed.emit()
 
 
+## Health is counted in half hearts, so 4 hearts is 8.
 func max_health() -> int:
-	return BASE_HEALTH + (1 if is_rested else 0)
+	var hearts: int = BASE_HEARTS
+	if is_rested:
+		hearts += 1
+	return hearts * 2
 
 
 ## Each level needs more XP than the one before.

@@ -4,10 +4,12 @@ extends Node2D
 @onready var player: Player = $Player
 @onready var board_zone: InteractZone = $BoardZone
 @onready var shop_zone: InteractZone = $ShopZone
+@onready var case_zone: InteractZone = $CaseZone
 @onready var bed_zone: InteractZone = $BedZone
 @onready var shop: Shop = $Shop
 @onready var stock_panel: CanvasLayer = $StockPanel
 @onready var board_panel: CanvasLayer = $BoardPanel
+@onready var report_panel: CanvasLayer = $ReportPanel
 @onready var message: Label = $Message
 @onready var camera: Camera2D = $Camera
 @onready var night: ColorRect = $Night/Dark
@@ -18,9 +20,11 @@ func _ready() -> void:
 	camera.make_current()
 	board_zone.used.connect(_on_board_used)
 	shop_zone.used.connect(_on_shop_used)
+	case_zone.used.connect(_on_case_used)
 	bed_zone.used.connect(_on_bed_used)
 	shop.message.connect(show_message)
-	shop.closed.connect(GameState.save_game)
+	shop.closed.connect(_on_shop_closed)
+	report_panel.closed.connect(set_ship_active.bind(true))
 	stock_panel.closed.connect(set_ship_active.bind(true))
 	board_panel.closed.connect(set_ship_active.bind(true))
 	board_panel.mission_chosen.connect(_on_mission_chosen)
@@ -29,7 +33,7 @@ func _ready() -> void:
 		message.text = GameState.mission_report
 		GameState.mission_report = ""
 	elif GameState.can_open_shop:
-		message.text = "Welcome back! Open your shop at the register."
+		message.text = "Welcome back! Fill your display case, then open your shop."
 	# Every time you arrive on the ship, the game is saved.
 	GameState.save_game()
 
@@ -40,7 +44,7 @@ func show_message(text: String) -> void:
 
 func _on_board_used() -> void:
 	if shop.is_open:
-		message.text = "Close your shop at the register first."
+		message.text = "Close your shop at the display case first."
 		return
 	set_ship_active(false)
 	board_panel.open()
@@ -54,16 +58,37 @@ func _on_mission_chosen(mission: MissionData) -> void:
 func _on_shop_used() -> void:
 	if shop.has_customer_waiting():
 		shop.serve()
-	elif shop.is_open or GameState.can_open_shop:
-		set_ship_active(false)
-		stock_panel.open(shop)
-	else:
+		message.text = ""
+	elif shop.is_open:
+		message.text = "Nobody is at the register. You can close early at the display case."
+	elif not GameState.can_open_shop:
 		message.text = "The shop opens again after your next mission."
+	elif shop.for_sale.is_empty() and not GameState.storage.is_empty():
+		message.text = "Put something in the display case first."
+	else:
+		shop.open()
+
+
+func _on_case_used() -> void:
+	if not shop.is_open and not GameState.can_open_shop:
+		message.text = "The shop opens again after your next mission."
+		return
+	set_ship_active(false)
+	stock_panel.open(shop)
+
+
+func _on_shop_closed(report: DayReport) -> void:
+	GameState.save_game()
+	# The day can end while you are changing prices.
+	if stock_panel.visible:
+		stock_panel.close()
+	set_ship_active(false)
+	report_panel.open(report)
 
 
 func _on_bed_used() -> void:
 	if shop.is_open:
-		message.text = "Close your shop at the register first."
+		message.text = "Close your shop at the display case first."
 		return
 	if not GameState.can_sleep:
 		message.text = "You're not tired. Do a mission first."
@@ -87,4 +112,5 @@ func set_ship_active(active: bool) -> void:
 	player.set_physics_process(active)
 	board_zone.set_process_unhandled_input(active)
 	shop_zone.set_process_unhandled_input(active)
+	case_zone.set_process_unhandled_input(active)
 	bed_zone.set_process_unhandled_input(active)

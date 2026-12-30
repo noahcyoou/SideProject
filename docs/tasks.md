@@ -31,7 +31,7 @@ The four materials, their prices and all the art are placeholders until you choo
 Done when: earnings and XP unlock a new weapon or upgrade.
 
 - [x] A. Saving and loading
-- [x] B. Alien customers who react to the prices you set, served at the register
+- [x] B. Alien customers who react to the prices you set, with a display case, a line at the register, a sun for the time and a closing report
 - [x] C. Bulletin board and customer requests
 - [x] D. XP, levels and sleeping
 - [ ] E. Crafting recipes
@@ -42,7 +42,7 @@ Done when: earnings and XP unlock a new weapon or upgrade.
 
 Done when: a full mini dungeon is fun to replay.
 
-- [x] A. Health, damage and the death rule
+- [x] A. Health (4 hearts, with halves), damage and the death rule
 - [x] B. First weapon (the drill) and first enemy (the crawler), with loot
 - [ ] C. More enemies
 - [ ] D. Mini dungeons made of rooms

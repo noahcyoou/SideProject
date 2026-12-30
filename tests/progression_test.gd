@@ -51,16 +51,18 @@ func check_customers() -> void:
 	await go_to(SHIP_PATH)
 	var shop: Shop = scene().get_node("Shop")
 	var panel: CanvasLayer = scene().get_node("StockPanel")
+	var sky: ColorRect = scene().get_node("SkyWindow")
 	var only_tinkers: Array[SpeciesData] = [tinker]
 	shop.species_list = only_tinkers
 	shop.min_wait = 0.3
 	shop.max_wait = 0.3
-	await use_pad("ShopZone")
+	shop.max_customers = 1
+	await use_pad("CaseZone")
 
 	# Stock window: rows go  - amount + All   - price +
 	panel.main_button.grab_focus()
 	await tap(KEY_ENTER)
-	check("You can't open with empty shelves by mistake", panel.visible and not shop.is_open)
+	check("You can't open with an empty case by mistake", panel.visible and not shop.is_open)
 	var row: StockRow = panel.item_rows.get_child(0)
 	row.more_button.grab_focus()
 	for i: int in 7:
@@ -73,72 +75,138 @@ func check_customers() -> void:
 	await tap(KEY_ENTER)
 	await tap(KEY_ENTER)
 	check("Minus lowers the price", GameState.price_of(copper) == 7)
+
+	# Using materials elsewhere also takes them out of the case.
+	GameState.remove_from_storage(copper, 2)
+	check("The case never shows more than you own", shop.amount_for_sale(copper) == 3)
+	GameState.storage[copper] = 5
+	shop.change_amount(copper, 2)
+
 	GameState.set_price(copper, 100)
 	panel.main_button.grab_focus()
 	await tap(KEY_ENTER)
-
-	await wait_for_customer(shop)
-	check("They only ask for what is on sale", shop.customer.wanted == copper)
-	await tap(KEY_E)
-	check("Nobody buys at a crazy price", GameState.money == 0 and shop.amount_for_sale(copper) == 5)
+	var sun_start: float = sky.sun.position.x
+	await wait_until(func() -> bool: return shop.report.found_too_expensive == 1)
 	await shot("customer_angry")
+	check("Nobody takes something at a crazy price", shop.line.is_empty() and shop.amount_for_sale(copper) == 5)
 
-	await wait_for_customer(shop)
-	check("The second customer asks for something", shop.customer.request != null and GameState.requests.is_empty())
+	await use_pad("ShopZone")
+	await wait_until(shop.has_customer_waiting)
+	await wait(0.1)
+	check("The second visitor asks for something", shop.line[0].is_asking and GameState.requests.is_empty())
 	await shot("customer_request")
 	await tap(KEY_E)
-	check("Serving them puts the note on the board", GameState.requests.size() == 1)
+	check("Serving them puts the note on the board", GameState.requests.size() == 1 and GameState.money == 0)
+	check("The sun moves", sky.sun.position.x > sun_start + 5.0)
 
-	# With nobody waiting, the register opens the stock window again.
-	await wait(2.5)
-	await tap(KEY_E)
+	# Change the price from the case while the shop is open.
+	await use_pad("CaseZone")
 	check("You can change prices while open", panel.visible and shop.is_open)
-	await shot("stock_open")
 	GameState.set_price(copper, 13)
 	await tap(KEY_ESCAPE)
-	await wait_for_customer(shop)
-	await tap(KEY_E)
-	check("A fair price sells", GameState.money == 13 and GameState.storage[copper] == 4 and shop.amount_for_sale(copper) == 4)
-
-	# Leave the next customer alone.
-	await wait_for_customer(shop)
-	scene().get_node("Player").position = scene().get_node("BoardZone").position
-	await wait(0.2)
-	await tap(KEY_E)
-	check("The board is closed while the shop is open", not scene().get_node("BoardPanel").visible)
-	await wait(shop.customer.patience)
-	check("Customers give up when nobody serves them", not shop.has_customer_waiting() and GameState.money == 13)
-
-	# Empty the shelves while someone is at the register.
 	await use_pad("ShopZone")
-	if panel.visible:
-		await tap(KEY_ESCAPE)
-	await wait_for_customer(shop)
-	shop.change_amount(copper, -99)
+	await wait_until(func() -> bool: return not shop.line.is_empty())
+	check("They take it from the case", shop.amount_for_sale(copper) == 4 and GameState.storage[copper] == 5)
+	GameState.set_price(copper, 99)
+	shop.change_amount(copper, 99)
+	check("You can't sell what they are holding", shop.amount_for_sale(copper) == 4)
+	await wait_until(shop.has_customer_waiting)
 	await tap(KEY_E)
-	check("Removing what they want doesn't crash", GameState.money == 13)
-	await wait(7.0)
-	check("Nobody comes when the shelves are empty", shop.is_open and shop.customer == null)
-	shop.change_amount(copper, 1)
-	await wait_for_customer(shop)
-	check("They come back when you add something", shop.has_customer_waiting())
+	check("They pay the price they saw", GameState.money == 13 and GameState.storage[copper] == 4)
+	GameState.set_price(copper, 13)
 
-	# The day ends while a customer is waiting.
+	# Fill the ship, and serve nobody.
+	shop.max_customers = 4
+	await wait_until(func() -> bool: return shop.line.size() >= 3)
+	await wait(4.0)
+	await shot("line")
+	check("The ship never gets too full", shop.customers.size() <= 4)
+	var places: Dictionary = {}
+	for customer: Customer in shop.line:
+		places[customer.target] = true
+	check("Nothing covers the line", shop.line[0].thought.text.is_empty())
+	check("Everyone in line has their own place", places.size() == shop.line.size())
+	await use_pad("BoardZone")
+	check("The board is closed while the shop is open", not scene().get_node("BoardPanel").visible)
+	await wait_until(func() -> bool: return shop.report.gave_up >= 1)
+	check("Customers give up when nobody serves them", GameState.money == 13)
+	var held: int = 0
+	for customer: Customer in shop.customers:
+		if customer.carrying == copper:
+			held += 1
+	check("What they held goes back in the case", shop.amount_for_sale(copper) + held == 4)
+
+	# The day ends while customers are inside.
+	await use_pad("ShopZone")
 	shop.hours_timer.start(0.1)
 	await wait(0.3)
-	check("The last customer can finish", shop.is_open)
-	await tap(KEY_E)
-	await wait(6.0)
-	check("Then the shop closes", not shop.is_open and GameState.money == 26)
-	check("Unsold materials stay", GameState.storage.get(copper, 0) == 3 and GameState.storage.get(gold, 0) == 2)
-
-
-func wait_for_customer(shop: Shop) -> void:
-	for i: int in 200:
+	check("The last customers can finish", shop.is_open)
+	for i: int in 400:
+		if not shop.is_open:
+			break
 		if shop.has_customer_waiting():
+			await tap(KEY_E)
+		await wait(0.1)
+	check("Then the shop closes", not shop.is_open and scene().get_node("ReportPanel").visible)
+	check("The report matches your money", shop.report.total() == GameState.money)
+	check("Unsold materials stay", GameState.storage.get(gold, 0) == 2)
+	await tap(KEY_ENTER)
+
+	# Close early, with a customer holding something and the window open.
+	GameState.storage = {copper: 3}
+	GameState.can_open_shop = true
+	await use_pad("CaseZone")
+	shop.change_amount(copper, 3)
+	panel.main_button.grab_focus()
+	await tap(KEY_ENTER)
+	await wait_until(func() -> bool: return not shop.line.is_empty() and shop.line[0].carrying != null)
+	await tap(KEY_E)
+	await shot("stock_open")
+	panel.close_shop_button.grab_focus()
+	await tap(KEY_ENTER)
+	check("Closing early loses nothing", not shop.is_open and GameState.storage[copper] == 3)
+	check("The report opens after closing early", scene().get_node("ReportPanel").visible and not panel.visible)
+	await tap(KEY_ESCAPE)
+	var player: Player = scene().get_node("Player")
+	var before: Vector2 = player.position
+	await hold(KEY_A, 0.3)
+	check("You can move again after the report", player.position.x < before.x - 5.0)
+
+	# The day ends by itself while the stock window is open.
+	GameState.can_open_shop = true
+	await use_pad("CaseZone")
+	shop.change_amount(copper, 3)
+	shop.max_customers = 0
+	panel.main_button.grab_focus()
+	await tap(KEY_ENTER)
+	await tap(KEY_E)
+	shop.hours_timer.start(0.1)
+	await wait(0.3)
+	check("The report replaces the stock window", scene().get_node("ReportPanel").visible and not panel.visible)
+	await hold(KEY_A, 0.2)
+	await tap(KEY_ENTER)
+
+	# An empty case still brings someone with a request, and nobody else.
+	GameState.storage.clear()
+	GameState.requests.clear()
+	GameState.can_open_shop = true
+	shop.max_customers = 4
+	await use_pad("ShopZone")
+	await wait_until(shop.has_customer_waiting)
+	check("An empty shop still brings a request", shop.line[0].is_asking)
+	await tap(KEY_E)
+	await wait(8.0)
+	check("Nobody comes when the case is empty", shop.is_open and shop.customers.is_empty() and shop.report.visitors == 1)
+	shop.close()
+
+
+## Waits for something to become true, for up to 60 seconds.
+func wait_until(condition: Callable) -> void:
+	for i: int in 600:
+		if condition.call():
 			return
 		await wait(0.1)
-	check("A customer arrives in time", false)
+	check("It happens in time", false)
 
 
 func check_board() -> void:
@@ -219,7 +287,7 @@ func check_saving() -> void:
 	await tap(KEY_ENTER)
 	check("Continue opens the ship", scene_path() == SHIP_PATH)
 	check("Everything comes back", JSON.stringify(GameState.to_data()) == before)
-	GameState.sell(copper)
+	GameState.sell(copper, GameState.price_of(copper))
 	check("Loaded materials can be sold", GameState.money == 134 and GameState.storage[copper] == 2)
 
 	# A damaged file must not crash the game.

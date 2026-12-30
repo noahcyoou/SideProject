@@ -8,7 +8,7 @@ signal dropped_loot(where: Vector2)
 @export var health: int = 3
 ## The chance that it drops a material. 0.6 means 6 times out of 10.
 @export_range(0.0, 1.0) var drop_chance: float = 0.6
-## Hearts you lose when it touches you.
+## Half hearts you lose when it touches you.
 @export var damage: int = 1
 @export var wander_speed: float = 20.0
 @export var chase_speed: float = 50.0

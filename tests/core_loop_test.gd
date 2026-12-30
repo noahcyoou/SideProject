@@ -18,7 +18,7 @@ func run() -> void:
 	await hold(KEY_LEFT, 0.5)
 	check("Left arrow moves left", player.position.x < before.x - 30.0)
 	await hold(KEY_S, 1.0)
-	check("The wall stops the player", player.position.y <= 278.5)
+	check("The wall stops the player", player.position.y <= 306.5)
 
 	await use_pad("ShopZone")
 	check("The shop is closed before a mission", not scene().get_node("StockPanel").visible)
@@ -100,22 +100,25 @@ func check_mining() -> void:
 func check_shop() -> void:
 	var shop: Shop = scene().get_node("Shop")
 	var panel: CanvasLayer = scene().get_node("StockPanel")
+	var report_panel: CanvasLayer = scene().get_node("ReportPanel")
 	check("Shop hours last 3 minutes", shop.open_seconds == 180.0)
 	# Use a short day here, so the test doesn't take 3 minutes.
-	shop.open_seconds = 40.0
+	shop.open_seconds = 50.0
 
 	await use_pad("ShopZone")
-	check("The register opens the stock window", panel.visible and not shop.is_open)
+	check("You can't open with an empty case", not shop.is_open)
+	await use_pad("CaseZone")
+	check("The case opens the stock window", panel.visible)
 	await shot("stock")
 	var item: ItemData = GameState.storage.keys()[0]
 	await tap(KEY_ENTER)
-	check("Plus puts one on sale", shop.amount_for_sale(item) == 1)
+	check("Plus puts one in the case", shop.amount_for_sale(item) == 1)
 	await tap(KEY_RIGHT)
 	await tap(KEY_ENTER)
-	check("All puts everything on sale", shop.amount_for_sale(item) == GameState.storage[item])
-	panel.main_button.grab_focus()
-	await tap(KEY_ENTER)
-	check("The shop opens and the window closes", shop.is_open and not panel.visible)
+	check("All puts everything in the case", shop.amount_for_sale(item) == GameState.storage[item])
+	await tap(KEY_ESCAPE)
+	await use_pad("ShopZone")
+	check("The register opens the shop", shop.is_open and not panel.visible)
 
 	var player: Player = scene().get_node("Player")
 	var before: Vector2 = player.position
@@ -124,22 +127,26 @@ func check_shop() -> void:
 
 	# Serve everyone who comes, like a real player.
 	player.position = scene().get_node("ShopZone").position
-	var took_shot: bool = false
-	for i: int in 600:
+	var most_at_once: int = 0
+	for i: int in 900:
 		if not shop.is_open:
 			break
-		if shop.has_customer_waiting():
-			if not took_shot:
-				await shot("register")
+		most_at_once = maxi(most_at_once, shop.customers.size())
+		if i == 180:
+			await shot("shop_busy")
+		# Be a slow shopkeeper, so a line can form.
+		if i % 40 == 0 and shop.has_customer_waiting():
 			await tap(KEY_E)
-			if not took_shot:
-				await shot("register_reaction")
-			took_shot = true
 		await wait(0.1)
+	check("Several customers come at once", most_at_once >= 2)
 	check("Customers buy at the register", GameState.money > 0)
 	check("The shop closes by itself", not shop.is_open)
-	await shot("shop_closed")
-	await tap(KEY_E)
+	check("The report shows the profit", report_panel.visible and shop.report.total() == GameState.money)
+	await shot("report")
+	await tap(KEY_ENTER)
+	check("OK closes the report", not report_panel.visible)
+	await shot("night")
+	await use_pad("CaseZone")
 	check("The shop opens once per mission", not panel.visible)
 
 

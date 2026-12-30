@@ -23,12 +23,13 @@ func _ready() -> void:
 	all_button.pressed.connect(change_amount.bind(9999))
 	cheaper_button.pressed.connect(change_price.bind(-1))
 	pricier_button.pressed.connect(change_price.bind(1))
+	# Customers can take things while this window is open.
+	shop.stock_changed.connect(refresh)
 	refresh()
 
 
 func change_amount(change: int) -> void:
 	shop.change_amount(item, change)
-	refresh()
 
 
 ## Expensive materials change in bigger steps, about 10% each time.

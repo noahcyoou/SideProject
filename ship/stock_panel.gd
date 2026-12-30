@@ -22,8 +22,8 @@ func _ready() -> void:
 
 func open(new_shop: Shop) -> void:
 	shop = new_shop
-	title.text = "Your shop is open" if shop.is_open else "What do you want to sell today?"
-	main_button.text = "Back to the register" if shop.is_open else "Open the shop"
+	title.text = "Your shop is open" if shop.is_open else "What goes in the display case?"
+	main_button.text = "Back" if shop.is_open else "Open the shop"
 	close_shop_button.visible = shop.is_open
 	hint.text = "Arrows: choose    Enter: press    Esc: back"
 	show()

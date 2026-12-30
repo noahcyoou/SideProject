@@ -1,81 +1,109 @@
 class_name Shop
 extends Node2D
-## Runs your shop: you put materials on sale, then serve customers at the register.
+## Runs your shop. Aliens look at the display case, take what they like,
+## and line up at the register, where you serve them.
 
-signal closed
+signal closed(report: DayReport)
 ## Something to show on the ship's message line.
 signal message(text: String)
+## Sent when the display case changes.
+signal stock_changed
 
 const CUSTOMER_SCENE: PackedScene = preload("res://customers/customer.tscn")
 
 ## How long the shop stays open, in seconds. 180 is 3 minutes.
-## The player never sees this number.
 @export var open_seconds: float = 180.0
-## How long before closing the "getting late" message appears.
-@export var warning_seconds: float = 25.0
 ## The time between two customers is random, between these two values.
-@export var min_wait: float = 3.0
-@export var max_wait: float = 9.0
+@export var min_wait: float = 2.0
+@export var max_wait: float = 7.0
+## How many can be in the ship at the same time.
+@export var max_customers: int = 4
 ## The species that can visit. Add your own .tres files here.
 @export var species_list: Array[SpeciesData] = []
 
 var is_open: bool = false
-## What you put on sale: material -> how many.
+## What is in the display case: material -> how many.
 var for_sale: Dictionary[ItemData, int] = {}
 ## The last thing a customer thought of each price.
 var last_reactions: Dictionary[ItemData, String] = {}
-var customer: Customer = null
-var customers_today: int = 0
+## Everyone in the ship.
+var customers: Array[Customer] = []
+## Only those lining up at the register. The first one is number 0.
+var line: Array[Customer] = []
 var had_request_today: bool = false
-var has_warned: bool = false
-var money_at_opening: int = 0
+var report: DayReport = DayReport.new()
 
 @onready var hours_timer: Timer = $HoursTimer
 @onready var arrival_timer: Timer = $ArrivalTimer
 @onready var register_spot: Marker2D = $RegisterSpot
 @onready var door_spot: Marker2D = $DoorSpot
+@onready var look_spots: Node2D = $LookSpots
 
 
 func _ready() -> void:
 	arrival_timer.timeout.connect(_on_arrival_timer_timeout)
 	hours_timer.timeout.connect(_on_hours_timer_timeout)
+	GameState.changed.connect(remove_missing_stock)
 
 
 func _process(_delta: float) -> void:
-	if is_open and not has_warned and hours_timer.time_left < warning_seconds:
-		has_warned = true
-		message.emit("It's getting late...")
+	# The first in line speaks when they reach the register.
+	if has_customer_waiting() and line[0].speech.text.is_empty():
+		if line[0].is_asking:
+			line[0].speech.text = "Hello! I need something special..."
+		else:
+			line[0].speech.text = "The %s, please! %d, right?" % [line[0].carrying.display_name, line[0].price]
 
 
-# --- What is on sale ---
+## 0 when you open, 1 at closing time.
+func day_progress() -> float:
+	return 1.0 - hours_timer.time_left / open_seconds
+
+
+# --- The display case ---
 
 func amount_for_sale(item: ItemData) -> int:
 	return for_sale.get(item, 0)
 
 
-## Puts more (or less) on sale. You can't offer more than you own.
+## What you own, minus what customers are already holding.
+func amount_available(item: ItemData) -> int:
+	var amount: int = GameState.storage.get(item, 0)
+	for customer: Customer in customers:
+		if customer.carrying == item:
+			amount -= 1
+	return amount
+
+
+## Puts more (or less) in the case. You can't offer more than you have.
 func change_amount(item: ItemData, change: int) -> void:
-	var amount: int = clampi(amount_for_sale(item) + change, 0, GameState.storage.get(item, 0))
+	var amount: int = clampi(amount_for_sale(item) + change, 0, maxi(amount_available(item), 0))
 	if amount == 0:
 		for_sale.erase(item)
 	else:
 		for_sale[item] = amount
-	# Customers stop coming when the shelves are empty, so call them back.
-	if is_open and customer == null and arrival_timer.is_stopped():
+	stock_changed.emit()
+	# Customers stop coming when the case is empty, so call them back.
+	if is_open and not hours_timer.is_stopped() and arrival_timer.is_stopped():
 		wait_for_next_customer()
+
+
+## Delivering a request can use materials that were in the case.
+func remove_missing_stock() -> void:
+	for item: ItemData in for_sale.keys():
+		if amount_for_sale(item) > amount_available(item):
+			change_amount(item, 0)
 
 
 # --- Opening and closing ---
 
 func open() -> void:
 	is_open = true
-	customers_today = 0
 	had_request_today = false
-	has_warned = false
-	money_at_opening = GameState.money
+	report = DayReport.new()
 	GameState.can_open_shop = false
 	hours_timer.start(open_seconds)
-	message.emit("You're open! Wait at the register for customers.")
+	message.emit("You're open! Serve customers at the register.")
 	wait_for_next_customer()
 
 
@@ -85,18 +113,23 @@ func close() -> void:
 	is_open = false
 	hours_timer.stop()
 	arrival_timer.stop()
-	for_sale.clear()
-	if customer != null:
+	for customer: Customer in customers:
 		customer.queue_free()
-		customer = null
-	message.emit("The shop is closed. You earned %d today." % (GameState.money - money_at_opening))
-	closed.emit()
+	customers.clear()
+	line.clear()
+	for_sale.clear()
+	stock_changed.emit()
+	message.emit("The shop is closed.")
+	closed.emit(report)
 
 
 func _on_hours_timer_timeout() -> void:
-	# Let the last customer finish first.
-	if customer == null:
+	# Nobody else comes in, but those inside can finish.
+	arrival_timer.stop()
+	if customers.is_empty():
 		close()
+	else:
+		message.emit("Closing time! Serve the last customers.")
 
 
 # --- Customers ---
@@ -105,40 +138,98 @@ func wait_for_next_customer() -> void:
 	arrival_timer.start(randf_range(min_wait, max_wait))
 
 
-func can_ask_for_something() -> bool:
-	return not had_request_today and GameState.requests.size() < GameState.MAX_REQUESTS
-
-
 func _on_arrival_timer_timeout() -> void:
-	if for_sale.is_empty() and not can_ask_for_something():
-		message.emit("Your shelves are empty. Press E at the register to add more or close.")
+	var spot: Marker2D = find_free_spot()
+	if customers.size() >= max_customers or spot == null:
+		wait_for_next_customer()
 		return
 
-	customers_today += 1
-	customer = CUSTOMER_SCENE.instantiate()
+	# Once a day, someone comes to ask for something instead of buying.
+	# It's the second visitor, or the first if the case is empty.
+	var is_asking: bool = (
+		not had_request_today
+		and GameState.requests.size() < GameState.MAX_REQUESTS
+		and (report.visitors >= 1 or for_sale.is_empty())
+	)
+	if for_sale.is_empty() and not is_asking:
+		message.emit("Your display case is empty. Add more, or close for today.")
+		return
+
+	var customer: Customer = CUSTOMER_SCENE.instantiate()
 	customer.species = species_list.pick_random()
-	customer.register_position = register_spot.position
+	customer.is_asking = is_asking
+	customer.target = spot.position
 	customer.door_position = door_spot.position
-	customer.arrived.connect(_on_customer_arrived)
+	customer.finished_looking.connect(_on_customer_finished_looking)
+	customer.gave_up.connect(_on_customer_gave_up)
 	customer.left.connect(_on_customer_left)
+	customers.append(customer)
 	add_child(customer)
 
+	had_request_today = had_request_today or is_asking
+	report.visitors += 1
+	wait_for_next_customer()
 
-func _on_customer_arrived() -> void:
-	# Once a day, a customer asks for something instead of buying.
-	# It's the second one, or the first if your shelves are empty.
-	if can_ask_for_something() and (customers_today >= 2 or for_sale.is_empty()):
-		had_request_today = true
-		customer.request = CustomerRequest.create(customer.species)
-		customer.speech.text = "Could you find me %d %s?" % [customer.request.amount, customer.request.item.display_name]
+
+## A place in front of the glass where nobody stands, or null.
+func find_free_spot() -> Marker2D:
+	for spot: Marker2D in look_spots.get_children():
+		var is_free: bool = true
+		for customer: Customer in customers:
+			if customer.target == spot.position:
+				is_free = false
+		if is_free:
+			return spot
+	return null
+
+
+func _on_customer_finished_looking(customer: Customer) -> void:
+	if customer.is_asking:
+		add_to_line(customer)
 	elif for_sale.is_empty():
-		customer.say("Oh, nothing left?")
+		customer.say_and_leave(customer.thought, "All gone?")
 	else:
-		customer.wanted = choose_item(customer.species)
-		customer.speech.text = "%s, please! How much?" % customer.wanted.display_name
+		decide(customer)
 
 
-## Most customers want a favorite, when you have one on sale.
+## The customer picks something behind the glass and thinks about the price.
+func decide(customer: Customer) -> void:
+	var item: ItemData = choose_item(customer.species)
+	var price: int = GameState.price_of(item)
+	var reaction: SpeciesData.Reaction = customer.species.react(item, price)
+	var opinion: String = ""
+	var color: Color = Color.WHITE
+	match reaction:
+		SpeciesData.Reaction.BARGAIN:
+			opinion = "Bargain!"
+			color = Color(0.45, 0.85, 1.0)
+		SpeciesData.Reaction.FAIR:
+			opinion = "Fair"
+			color = Color(0.5, 1.0, 0.5)
+		SpeciesData.Reaction.TOO_EXPENSIVE:
+			opinion = "Too much"
+			color = Color(1.0, 0.8, 0.35)
+		SpeciesData.Reaction.OUTRAGEOUS:
+			opinion = "Robbery!"
+			color = Color(1.0, 0.45, 0.4)
+	last_reactions[item] = "%s at %d: %s" % [customer.species.display_name, price, opinion]
+
+	if not SpeciesData.buys(reaction):
+		report.found_too_expensive += 1
+		customer.say_and_leave(customer.thought, opinion, color)
+		stock_changed.emit()
+		return
+
+	# They keep the price they saw, even if you change it now.
+	customer.carrying = item
+	customer.price = price
+	customer.thought.text = opinion
+	customer.thought.modulate = color
+	change_amount(item, -1)
+	add_to_line(customer)
+
+
+## Most customers want a favorite, when there is one in the case.
 func choose_item(species: SpeciesData) -> ItemData:
 	var available: Array[ItemData] = for_sale.keys()
 	var liked: Array[ItemData] = available.filter(func(item: ItemData) -> bool: return item in species.favorites)
@@ -147,48 +238,54 @@ func choose_item(species: SpeciesData) -> ItemData:
 	return available.pick_random()
 
 
+# --- The line at the register ---
+
+func add_to_line(customer: Customer) -> void:
+	line.append(customer)
+	customer.join_line()
+	update_line()
+
+
+## Gives everyone in line their place, one behind the other.
+func update_line() -> void:
+	for place: int in line.size():
+		line[place].target = register_spot.position + Vector2(0, 32 * place)
+
+
 func has_customer_waiting() -> bool:
-	return customer != null and customer.is_waiting()
+	return not line.is_empty() and line[0].position == register_spot.position
 
 
-## You press E at the register while a customer is waiting.
+## You press E at the register while a customer is there.
 func serve() -> void:
-	if customer.request != null:
-		GameState.add_request(customer.request)
-		customer.say("Thank you! I left a note on your board.")
-		return
-
-	var item: ItemData = customer.wanted
-	if amount_for_sale(item) == 0:
-		customer.say("Oh, you don't sell it anymore?")
-		return
-
-	var price: int = GameState.price_of(item)
-	var reaction: SpeciesData.Reaction = customer.species.react(item, price)
-	var opinion: String = ""
-	match reaction:
-		SpeciesData.Reaction.BARGAIN:
-			customer.say("Only %d? What a bargain!" % price, Color(0.45, 0.85, 1.0))
-			opinion = "Too cheap?"
-		SpeciesData.Reaction.FAIR:
-			customer.say("%d is fair. I'll take it." % price, Color(0.5, 1.0, 0.5))
-			opinion = "Fair"
-		SpeciesData.Reaction.TOO_EXPENSIVE:
-			customer.say("%d? Too expensive for me." % price, Color(1.0, 0.8, 0.35))
-			opinion = "Too expensive"
-		SpeciesData.Reaction.OUTRAGEOUS:
-			customer.say("%d?! That's robbery!" % price, Color(1.0, 0.45, 0.4))
-			opinion = "Robbery!"
-	last_reactions[item] = "%s at %d: %s" % [customer.species.display_name, price, opinion]
-
-	if SpeciesData.buys(reaction):
-		GameState.sell(item)
-		change_amount(item, -1)
-
-
-func _on_customer_left() -> void:
-	customer = null
-	if hours_timer.is_stopped():
-		close()
+	var customer: Customer = line.pop_front()
+	if customer.is_asking:
+		var request: CustomerRequest = CustomerRequest.create(customer.species)
+		GameState.add_request(request)
+		report.new_requests += 1
+		customer.say_and_leave(customer.speech, "Find me %d %s? See your board!" % [request.amount, request.item.display_name])
 	else:
-		wait_for_next_customer()
+		var item: ItemData = customer.carrying
+		customer.carrying = null
+		GameState.sell(item, customer.price)
+		report.add_sale(item, customer.price)
+		customer.say_and_leave(customer.speech, "+%d  Thank you!" % customer.price, Color(0.5, 1.0, 0.5))
+	update_line()
+
+
+func _on_customer_gave_up(customer: Customer) -> void:
+	line.erase(customer)
+	report.gave_up += 1
+	if customer.carrying != null:
+		# They put it back in the case.
+		var item: ItemData = customer.carrying
+		customer.carrying = null
+		change_amount(item, 1)
+	customer.say_and_leave(customer.speech, "This is taking too long!", Color(1.0, 0.8, 0.35))
+	update_line()
+
+
+func _on_customer_left(customer: Customer) -> void:
+	customers.erase(customer)
+	if hours_timer.is_stopped() and customers.is_empty():
+		close()
