@@ -1,17 +1,25 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://ship/ship.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://b1b7q7bou6sq4" path="res://player/player.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://shared/interact_zone.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://ship/shop_panel.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://ship/stock_panel.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://board/board_panel.tscn" id="6"]
+[ext_resource type="Script" path="res://ship/shop.gd" id="7"]
+[ext_resource type="Script" path="res://customers/species_data.gd" id="8"]
+[ext_resource type="Resource" path="res://customers/tinker.tres" id="9"]
+[ext_resource type="Resource" path="res://customers/glorp.tres" id="10"]
+[ext_resource type="Resource" path="res://customers/zyrian.tres" id="11"]
 
 [sub_resource type="RectangleShape2D" id="Wide"]
-size = Vector2(352, 16)
+size = Vector2(480, 16)
 
 [sub_resource type="RectangleShape2D" id="Tall"]
-size = Vector2(16, 192)
+size = Vector2(16, 224)
+
+[sub_resource type="RectangleShape2D" id="CounterShape"]
+size = Vector2(112, 16)
 
 [node name="Ship" type="Node2D"]
 script = ExtResource("1")
@@ -25,62 +33,98 @@ mouse_filter = 2
 color = Color(0.04, 0.04, 0.09, 1)
 
 [node name="Hull" type="ColorRect" parent="."]
-offset_left = 144.0
-offset_top = 84.0
-offset_right = 496.0
-offset_bottom = 276.0
+offset_left = 80.0
+offset_top = 76.0
+offset_right = 560.0
+offset_bottom = 300.0
 mouse_filter = 2
 color = Color(0.42, 0.46, 0.55, 1)
 
 [node name="Floor" type="ColorRect" parent="."]
-offset_left = 160.0
-offset_top = 100.0
-offset_right = 480.0
-offset_bottom = 260.0
+offset_left = 96.0
+offset_top = 92.0
+offset_right = 544.0
+offset_bottom = 284.0
 mouse_filter = 2
 color = Color(0.2, 0.23, 0.3, 1)
+
+[node name="Door" type="ColorRect" parent="."]
+offset_left = 292.0
+offset_top = 284.0
+offset_right = 348.0
+offset_bottom = 300.0
+mouse_filter = 2
+color = Color(0.85, 0.7, 0.35, 1)
+
+[node name="Counter" type="ColorRect" parent="."]
+offset_left = 96.0
+offset_top = 180.0
+offset_right = 208.0
+offset_bottom = 196.0
+mouse_filter = 2
+color = Color(0.55, 0.38, 0.25, 1)
 
 [node name="Walls" type="StaticBody2D" parent="."]
 
 [node name="Top" type="CollisionShape2D" parent="Walls"]
-position = Vector2(320, 92)
+position = Vector2(320, 84)
 shape = SubResource("Wide")
 
 [node name="Bottom" type="CollisionShape2D" parent="Walls"]
-position = Vector2(320, 268)
+position = Vector2(320, 292)
 shape = SubResource("Wide")
 
 [node name="Left" type="CollisionShape2D" parent="Walls"]
-position = Vector2(152, 180)
+position = Vector2(88, 188)
 shape = SubResource("Tall")
 
 [node name="Right" type="CollisionShape2D" parent="Walls"]
-position = Vector2(488, 180)
+position = Vector2(552, 188)
 shape = SubResource("Tall")
 
+[node name="Counter" type="CollisionShape2D" parent="Walls"]
+position = Vector2(152, 188)
+shape = SubResource("CounterShape")
+
 [node name="ShopZone" parent="." instance=ExtResource("3")]
-position = Vector2(210, 160)
-prompt = "E: Open shop"
+position = Vector2(152, 156)
+prompt = "E: Register"
 
 [node name="BoardZone" parent="." instance=ExtResource("3")]
-position = Vector2(320, 160)
+position = Vector2(330, 156)
 prompt = "E: Bulletin board"
 
 [node name="BedZone" parent="." instance=ExtResource("3")]
-position = Vector2(430, 160)
+position = Vector2(480, 156)
 prompt = "E: Sleep"
 
 [node name="Message" type="Label" parent="."]
-offset_left = 120.0
+offset_left = 80.0
 offset_top = 52.0
-offset_right = 520.0
-offset_bottom = 76.0
+offset_right = 560.0
+offset_bottom = 72.0
 theme_override_font_sizes/font_size = 12
-text = "Choose a mission on the bulletin board (middle pad)."
+text = "Choose a mission on the bulletin board."
 horizontal_alignment = 1
 
+[node name="Shop" type="Node2D" parent="."]
+script = ExtResource("7")
+species_list = Array[ExtResource("8")]([ExtResource("9"), ExtResource("10"), ExtResource("11")])
+
+[node name="HoursTimer" type="Timer" parent="Shop"]
+one_shot = true
+
+[node name="ArrivalTimer" type="Timer" parent="Shop"]
+one_shot = true
+
+[node name="RegisterSpot" type="Marker2D" parent="Shop"]
+position = Vector2(152, 214)
+
+[node name="DoorSpot" type="Marker2D" parent="Shop"]
+position = Vector2(320, 276)
+
 [node name="Player" parent="." instance=ExtResource("2")]
-position = Vector2(320, 230)
+position = Vector2(400, 230)
 
 [node name="Camera" type="Camera2D" parent="."]
 position = Vector2(320, 180)
@@ -88,7 +132,7 @@ position = Vector2(320, 180)
 [node name="Hud" parent="." instance=ExtResource("4")]
 hint = "Move: WASD or arrows    Use: E"
 
-[node name="ShopPanel" parent="." instance=ExtResource("5")]
+[node name="StockPanel" parent="." instance=ExtResource("5")]
 
 [node name="BoardPanel" parent="." instance=ExtResource("6")]
 

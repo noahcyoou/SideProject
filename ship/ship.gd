@@ -5,7 +5,8 @@ extends Node2D
 @onready var board_zone: InteractZone = $BoardZone
 @onready var shop_zone: InteractZone = $ShopZone
 @onready var bed_zone: InteractZone = $BedZone
-@onready var shop_panel: CanvasLayer = $ShopPanel
+@onready var shop: Shop = $Shop
+@onready var stock_panel: CanvasLayer = $StockPanel
 @onready var board_panel: CanvasLayer = $BoardPanel
 @onready var message: Label = $Message
 @onready var camera: Camera2D = $Camera
@@ -18,7 +19,9 @@ func _ready() -> void:
 	board_zone.used.connect(_on_board_used)
 	shop_zone.used.connect(_on_shop_used)
 	bed_zone.used.connect(_on_bed_used)
-	shop_panel.closed.connect(_on_shop_closed)
+	shop.message.connect(show_message)
+	shop.closed.connect(GameState.save_game)
+	stock_panel.closed.connect(set_ship_active.bind(true))
 	board_panel.closed.connect(set_ship_active.bind(true))
 	board_panel.mission_chosen.connect(_on_mission_chosen)
 
@@ -26,12 +29,19 @@ func _ready() -> void:
 		message.text = GameState.mission_report
 		GameState.mission_report = ""
 	elif GameState.can_open_shop:
-		message.text = "Welcome back! Open your shop at the counter."
+		message.text = "Welcome back! Open your shop at the register."
 	# Every time you arrive on the ship, the game is saved.
 	GameState.save_game()
 
 
+func show_message(text: String) -> void:
+	message.text = text
+
+
 func _on_board_used() -> void:
+	if shop.is_open:
+		message.text = "Close your shop at the register first."
+		return
 	set_ship_active(false)
 	board_panel.open()
 
@@ -42,22 +52,19 @@ func _on_mission_chosen(mission: MissionData) -> void:
 
 
 func _on_shop_used() -> void:
-	if not GameState.can_open_shop:
+	if shop.has_customer_waiting():
+		shop.serve()
+	elif shop.is_open or GameState.can_open_shop:
+		set_ship_active(false)
+		stock_panel.open(shop)
+	else:
 		message.text = "The shop opens again after your next mission."
-		return
-	GameState.can_open_shop = false
-	message.text = ""
-	set_ship_active(false)
-	shop_panel.open()
-
-
-func _on_shop_closed() -> void:
-	set_ship_active(true)
-	message.text = "Shop closed. Unsold materials stay on the ship."
-	GameState.save_game()
 
 
 func _on_bed_used() -> void:
+	if shop.is_open:
+		message.text = "Close your shop at the register first."
+		return
 	if not GameState.can_sleep:
 		message.text = "You're not tired. Do a mission first."
 		return

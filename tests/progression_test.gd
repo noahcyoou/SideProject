@@ -49,44 +49,96 @@ func check_customers() -> void:
 	GameState.storage = {copper: 5, gold: 2}
 	GameState.can_open_shop = true
 	await go_to(SHIP_PATH)
-	var panel: CanvasLayer = scene().get_node("ShopPanel")
+	var shop: Shop = scene().get_node("Shop")
+	var panel: CanvasLayer = scene().get_node("StockPanel")
 	var only_tinkers: Array[SpeciesData] = [tinker]
-	panel.species_list = only_tinkers
+	shop.species_list = only_tinkers
+	shop.min_wait = 0.3
+	shop.max_wait = 0.3
 	await use_pad("ShopZone")
 
+	# Stock window: rows go  - amount + All   - price +
+	panel.main_button.grab_focus()
+	await tap(KEY_ENTER)
+	check("You can't open with empty shelves by mistake", panel.visible and not shop.is_open)
+	var row: StockRow = panel.item_rows.get_child(0)
+	row.more_button.grab_focus()
+	for i: int in 7:
+		await tap(KEY_ENTER)
+	check("You can't sell more than you have", shop.amount_for_sale(copper) == 5)
+	row.pricier_button.grab_focus()
 	await tap(KEY_ENTER)
 	check("Plus raises the price", GameState.price_of(copper) == 9)
-	await tap(KEY_LEFT)
+	row.cheaper_button.grab_focus()
 	await tap(KEY_ENTER)
 	await tap(KEY_ENTER)
 	check("Minus lowers the price", GameState.price_of(copper) == 7)
-
-	# Far too expensive: nobody buys.
 	GameState.set_price(copper, 100)
-	GameState.set_price(gold, 500)
-	await wait(2.5)
-	check("Nobody buys at a crazy price", GameState.money == 0 and GameState.storage[copper] == 5)
-	await shot("customer_angry")
-	await wait(1.5)
-	check("A customer leaves a request", GameState.requests.size() == 1)
-	await shot("customer_request")
-
-	GameState.set_price(copper, 13)
-	GameState.set_price(gold, 50)
-	await wait(9.0)
-	check("Customers buy at a fair price", GameState.money >= 13)
-	check("Only one request per day", GameState.requests.size() == 1)
-	await tap(KEY_ESCAPE)
-	check("Escape closes the shop", not panel.visible)
-
-	# An empty shop doesn't crash, and still brings a request.
-	GameState.storage.clear()
-	GameState.can_open_shop = true
-	await tap(KEY_E)
-	await wait(5.0)
-	check("An empty shop still brings a request", panel.visible and GameState.requests.size() == 2)
+	panel.main_button.grab_focus()
 	await tap(KEY_ENTER)
-	check("The close button works", not panel.visible)
+
+	await wait_for_customer(shop)
+	check("They only ask for what is on sale", shop.customer.wanted == copper)
+	await tap(KEY_E)
+	check("Nobody buys at a crazy price", GameState.money == 0 and shop.amount_for_sale(copper) == 5)
+	await shot("customer_angry")
+
+	await wait_for_customer(shop)
+	check("The second customer asks for something", shop.customer.request != null and GameState.requests.is_empty())
+	await shot("customer_request")
+	await tap(KEY_E)
+	check("Serving them puts the note on the board", GameState.requests.size() == 1)
+
+	# With nobody waiting, the register opens the stock window again.
+	await wait(2.5)
+	await tap(KEY_E)
+	check("You can change prices while open", panel.visible and shop.is_open)
+	await shot("stock_open")
+	GameState.set_price(copper, 13)
+	await tap(KEY_ESCAPE)
+	await wait_for_customer(shop)
+	await tap(KEY_E)
+	check("A fair price sells", GameState.money == 13 and GameState.storage[copper] == 4 and shop.amount_for_sale(copper) == 4)
+
+	# Leave the next customer alone.
+	await wait_for_customer(shop)
+	scene().get_node("Player").position = scene().get_node("BoardZone").position
+	await wait(0.2)
+	await tap(KEY_E)
+	check("The board is closed while the shop is open", not scene().get_node("BoardPanel").visible)
+	await wait(shop.customer.patience)
+	check("Customers give up when nobody serves them", not shop.has_customer_waiting() and GameState.money == 13)
+
+	# Empty the shelves while someone is at the register.
+	await use_pad("ShopZone")
+	if panel.visible:
+		await tap(KEY_ESCAPE)
+	await wait_for_customer(shop)
+	shop.change_amount(copper, -99)
+	await tap(KEY_E)
+	check("Removing what they want doesn't crash", GameState.money == 13)
+	await wait(7.0)
+	check("Nobody comes when the shelves are empty", shop.is_open and shop.customer == null)
+	shop.change_amount(copper, 1)
+	await wait_for_customer(shop)
+	check("They come back when you add something", shop.has_customer_waiting())
+
+	# The day ends while a customer is waiting.
+	shop.hours_timer.start(0.1)
+	await wait(0.3)
+	check("The last customer can finish", shop.is_open)
+	await tap(KEY_E)
+	await wait(6.0)
+	check("Then the shop closes", not shop.is_open and GameState.money == 26)
+	check("Unsold materials stay", GameState.storage.get(copper, 0) == 3 and GameState.storage.get(gold, 0) == 2)
+
+
+func wait_for_customer(shop: Shop) -> void:
+	for i: int in 200:
+		if shop.has_customer_waiting():
+			return
+		await wait(0.1)
+	check("A customer arrives in time", false)
 
 
 func check_board() -> void:
