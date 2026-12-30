@@ -9,8 +9,8 @@ enum Step { AWAY, LOOKING, REACTING }
 
 const ROW_SCENE: PackedScene = preload("res://ship/price_row.tscn")
 
-## How long the shop stays open, in seconds.
-@export var open_seconds: float = 45.0
+## How long the shop stays open, in seconds. 180 is 3 minutes.
+@export var open_seconds: float = 180.0
 ## The species that can visit. Add your own .tres files here.
 @export var species_list: Array[SpeciesData] = []
 @export var seconds_between_customers: float = 0.6
@@ -60,7 +60,9 @@ func close() -> void:
 
 func _process(_delta: float) -> void:
 	if visible:
-		time_label.text = "Closing in %d s     Earned today: %d" % [ceili(timer.time_left), GameState.money - money_at_opening]
+		var seconds: int = ceili(timer.time_left)
+		# %02d always shows two digits, so you see 2:05 and not 2:5.
+		time_label.text = "Closing in %d:%02d     Earned today: %d" % [seconds / 60, seconds % 60, GameState.money - money_at_opening]
 
 
 func _unhandled_input(event: InputEvent) -> void:

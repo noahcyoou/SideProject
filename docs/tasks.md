@@ -24,6 +24,8 @@ Done when: you can mine, return, sell and go again.
 - [x] F. Automatic test of the full loop
 - [ ] G. You: playtest, choose materials and prices, draw placeholder art
 
+The four materials, their prices and all the art are placeholders until you choose the real ones.
+
 ## Phase 2: Shop and progression
 
 Done when: earnings and XP unlock a new weapon or upgrade.
@@ -33,7 +35,7 @@ Done when: earnings and XP unlock a new weapon or upgrade.
 - [x] C. Bulletin board and customer requests
 - [x] D. XP, levels and sleeping
 - [ ] E. Crafting recipes
-- [ ] F. Upgrade shops: weaponsmith, armourer, shipyard
+- [ ] F. Upgrade shops: weaponsmith, armourer, shipyard (buying shares the same 3-minute shop hours as selling)
 - [ ] G. You: design species and items, draw the shops, set up recipes
 
 ## Phase 3: Combat and dungeons

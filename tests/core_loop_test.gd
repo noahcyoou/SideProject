@@ -96,6 +96,8 @@ func check_mining() -> void:
 func check_shop() -> void:
 	var player: Player = scene().get_node("Player")
 	var panel: CanvasLayer = scene().get_node("ShopPanel")
+	check("Shop hours last 3 minutes", panel.open_seconds == 180.0)
+	# Use a short day here, so the test doesn't take 3 minutes.
 	panel.open_seconds = 8.0
 	await use_pad("ShopZone")
 	check("The shop opens after a mission", panel.visible)
