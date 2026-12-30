@@ -2,7 +2,12 @@ class_name Enemy
 extends CharacterBody2D
 ## A creature of the mine. It wanders around, and chases you when it sees you.
 
+## Sent when you defeat it and it drops something. The mine decides what.
+signal dropped_loot(where: Vector2)
+
 @export var health: int = 3
+## The chance that it drops a material. 0.6 means 6 times out of 10.
+@export_range(0.0, 1.0) var drop_chance: float = 0.6
 ## Hearts you lose when it touches you.
 @export var damage: int = 1
 @export var wander_speed: float = 20.0
@@ -59,6 +64,8 @@ func can_see(player: Player) -> bool:
 func hit(direction: Vector2) -> void:
 	health -= 1
 	if health <= 0:
+		if randf() < drop_chance:
+			dropped_loot.emit(position)
 		queue_free()
 		return
 	knockback = direction * 160.0

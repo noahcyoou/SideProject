@@ -3,7 +3,10 @@ extends Node2D
 
 const ROCK_SCENE: PackedScene = preload("res://missions/mining/rock.tscn")
 const ENEMY_SCENE: PackedScene = preload("res://enemies/crawler.tscn")
+const PICKUP_SCENE: PackedScene = preload("res://items/pickup.tscn")
 const TILE: int = 16
+## Enemies drop what you would find this much deeper, so it's often rarer.
+const LOOT_DEPTH_BONUS: float = 0.3
 ## Enemies start at least this many tiles away from you.
 const SAFE_TILES: float = 10.0
 
@@ -72,8 +75,10 @@ func build(start: Vector2i) -> void:
 			elif tile.distance_to(start) < 4.0:
 				continue # Keep the landing area empty.
 			elif noise.get_noise_2d(x, y) > -0.1:
-				var depth: float = lerpf(start_depth, 1.0, float(y) / size.y)
-				add_rock(tile, pick_material(depth), true)
+				var item: ItemData = null
+				if randf() < ore_chance:
+					item = pick_material(depth_at(y))
+				add_rock(tile, item, true)
 			else:
 				empty_tiles.append(tile)
 
@@ -86,6 +91,7 @@ func add_enemies(start: Vector2i) -> void:
 		if tile.distance_to(start) >= SAFE_TILES:
 			var enemy: Enemy = ENEMY_SCENE.instantiate()
 			enemy.position = tile_center(tile)
+			enemy.dropped_loot.connect(drop_loot)
 			enemies.add_child(enemy)
 
 
@@ -97,11 +103,20 @@ func add_rock(tile: Vector2i, item: ItemData, breakable: bool) -> void:
 	rocks.add_child(rock)
 
 
-## Picks a material for this depth, or null for plain rock.
-func pick_material(depth: float) -> ItemData:
-	if randf() > ore_chance:
-		return null
+func drop_loot(where: Vector2) -> void:
+	var pickup: Pickup = PICKUP_SCENE.instantiate()
+	pickup.item = pick_material(minf(depth_at(where.y / TILE) + LOOT_DEPTH_BONUS, 1.0))
+	pickup.position = where
+	add_child(pickup)
 
+
+## How deep a row of tiles is: 0 is the surface, 1 is the deepest.
+func depth_at(row: float) -> float:
+	return lerpf(start_depth, 1.0, row / size.y)
+
+
+## Picks a random material that exists at this depth.
+func pick_material(depth: float) -> ItemData:
 	var total: float = 0.0
 	for item: ItemData in materials:
 		if depth >= item.min_depth:

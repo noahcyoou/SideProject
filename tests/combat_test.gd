@@ -16,6 +16,10 @@ func run() -> void:
 
 	var player: Player = scene().get_node("Player")
 	var enemies: Node2D = scene().get_node("Enemies")
+	var all_connected: bool = true
+	for enemy: Enemy in enemies.get_children():
+		all_connected = all_connected and enemy.dropped_loot.is_connected(scene().drop_loot)
+	check("Every enemy in the mine can drop loot", all_connected)
 	check("The mission decides how many enemies", enemies.get_child_count() == quick_dig.enemy_count)
 	var far_enough: bool = true
 	var in_rock: bool = false
@@ -54,6 +58,8 @@ func run() -> void:
 	check("Three hits defeat it", not is_instance_valid(enemy))
 	check("Fighting well costs at most one heart", player.health >= 3)
 
+	await check_loot(player)
+
 	# It can't see through rock.
 	player.position = Vector2(300, 300)
 	for y: int in range(200, 401, 16):
@@ -83,6 +89,56 @@ func run() -> void:
 	await start_mine()
 	check("Being rested gives an extra heart", scene().get_node("Player").health == 6)
 	await shot("mine_rested")
+
+
+func check_loot(player: Player) -> void:
+	GameState.backpack.clear()
+	player.position = Vector2(100, 300)
+	var enemy: Enemy = add_enemy(Vector2(400, 300))
+	enemy.dropped_loot.connect(scene().drop_loot)
+	enemy.health = 1
+	enemy.drop_chance = 1.0
+	enemy.hit(Vector2.RIGHT)
+	await wait(0.2)
+	var pickup: Pickup = find_pickup()
+	check("A defeated enemy can drop a material", pickup != null and pickup.item != null)
+	player.position = pickup.position + Vector2(-24, 0)
+	await wait(0.1)
+	await shot("loot")
+	var item: ItemData = pickup.item
+	await hold(KEY_D, 0.4)
+	check("Walking over it picks it up", GameState.backpack.get(item, 0) == 1 and not is_instance_valid(pickup))
+
+	enemy = add_enemy(Vector2(400, 300))
+	enemy.dropped_loot.connect(scene().drop_loot)
+	enemy.health = 1
+	enemy.drop_chance = 0.0
+	enemy.hit(Vector2.RIGHT)
+	await wait(0.1)
+	check("Sometimes it drops nothing", find_pickup() == null)
+
+	while not GameState.is_backpack_full():
+		GameState.add_to_backpack(iron)
+	scene().drop_loot(Vector2(400, 300))
+	player.position = Vector2(400, 300)
+	await wait(0.2)
+	check("With a full backpack it stays on the ground", find_pickup() != null and GameState.backpack_count() == GameState.BACKPACK_SIZE)
+	find_pickup().queue_free()
+	GameState.backpack.clear()
+
+	# Drops near the top of the first mine should often be better than its rocks.
+	var rare: int = 0
+	for i: int in 300:
+		if scene().pick_material(scene().depth_at(10.0) + scene().LOOT_DEPTH_BONUS).min_depth > 0.0:
+			rare += 1
+	check("Loot includes rarer materials early on", rare > 30)
+
+
+func find_pickup() -> Pickup:
+	for node: Node in scene().get_children():
+		if node is Pickup and not node.is_queued_for_deletion():
+			return node
+	return null
 
 
 func start_mine() -> void:
