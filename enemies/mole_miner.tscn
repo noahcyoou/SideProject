@@ -1,0 +1,34 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://enemies/mole_miner.gd" id="1"]
+[ext_resource type="Texture2D" path="res://enemies/mole_miner.png" id="2"]
+
+[sub_resource type="RectangleShape2D" id="Body"]
+size = Vector2(10, 10)
+
+[sub_resource type="RectangleShape2D" id="Touch"]
+size = Vector2(14, 14)
+
+[node name="MoleMiner" type="CharacterBody2D"]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1")
+health = 4.0
+drop_chance = 0.8
+chase_speed = 40.0
+sight = 130.0
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("Body")
+
+[node name="SightRay" type="RayCast2D" parent="."]
+enabled = false
+
+[node name="TouchArea" type="Area2D" parent="."]
+collision_layer = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TouchArea"]
+shape = SubResource("Touch")

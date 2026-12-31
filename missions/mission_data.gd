@@ -16,6 +16,7 @@ extends Resource
 @export_group("Mine")
 @export var mine_size: Vector2i = Vector2i(44, 56)
 @export_range(0.0, 1.0) var ore_chance: float = 0.2
-@export var enemy_count: int = 5
+## Which enemies live there: enemy scene -> how many.
+@export var enemies: Dictionary[PackedScene, int] = {}
 ## How deep the top of the mine already is. Deeper means rarer materials.
 @export_range(0.0, 1.0) var start_depth: float = 0.0

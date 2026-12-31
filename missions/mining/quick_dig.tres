@@ -1,15 +1,20 @@
-[gd_resource type="Resource" script_class="MissionData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="MissionData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://missions/mission_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://enemies/crawler.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://enemies/mite.tscn" id="3"]
 
 [resource]
 script = ExtResource("1")
 title = "Quick dig"
-description = "A small mine with crawlers. Mostly common materials."
+description = "A small mine with crawlers and mites. Mostly common materials."
 required_level = 1
 goal = 8
 xp = 30
 mine_size = Vector2i(44, 40)
 ore_chance = 0.2
 start_depth = 0.0
-enemy_count = 10
+enemies = Dictionary[PackedScene, int]({
+ExtResource("2"): 8,
+ExtResource("3"): 3
+})

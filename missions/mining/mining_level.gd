@@ -2,7 +2,8 @@ extends Node2D
 ## Builds a different mine every time.
 
 const ROCK_SCENE: PackedScene = preload("res://missions/mining/rock.tscn")
-const ENEMY_SCENE: PackedScene = preload("res://enemies/crawler.tscn")
+const CRAWLER_SCENE: PackedScene = preload("res://enemies/crawler.tscn")
+const STONE_SCENE: PackedScene = preload("res://enemies/stone.tscn")
 const PICKUP_SCENE: PackedScene = preload("res://items/pickup.tscn")
 const TILE: int = 16
 ## Enemies drop what you would find this much deeper, so it's often rarer.
@@ -10,6 +11,7 @@ const LOOT_DEPTH_BONUS: float = 0.3
 ## Enemies start at least this many tiles away from you.
 const SAFE_TILES: float = 7.0
 ## One enemy out of three starts closer than this, so you meet some early.
+## They are the first ones in the mission's list, so put the easy ones first.
 const NEAR_TILES: float = 14.0
 ## Rocks near the ship hold few materials. From this many tiles, they hold the normal amount.
 const RICH_TILES: float = 18.0
@@ -22,7 +24,8 @@ const RICH_TILES: float = 18.0
 @export var materials: Array[ItemData] = []
 ## How deep the top of the mine already is.
 @export_range(0.0, 1.0) var start_depth: float = 0.0
-@export var enemy_count: int = 5
+## Enemy scene -> how many.
+@export var enemy_list: Dictionary[PackedScene, int] = {CRAWLER_SCENE: 5}
 
 ## The tiles without rock, where enemies can appear.
 var empty_tiles: Array[Vector2i] = []
@@ -42,7 +45,7 @@ func _ready() -> void:
 		size = mission.mine_size
 		ore_chance = mission.ore_chance
 		start_depth = mission.start_depth
-		enemy_count = mission.enemy_count
+		enemy_list = mission.enemies
 
 	var start: Vector2i = Vector2i(size.x / 2, 3)
 	build(start)
@@ -100,14 +103,43 @@ func add_enemies(player_tile: Vector2i) -> void:
 		elif distance >= SAFE_TILES:
 			near.append(tile)
 
-	# If there is no room nearby, the others simply start further away.
-	var chosen: Array[Vector2i] = near.slice(0, ceili(enemy_count / 3.0))
-	chosen.append_array(far.slice(0, enemy_count - chosen.size()))
-	for tile: Vector2i in chosen:
-		var enemy: Enemy = ENEMY_SCENE.instantiate()
-		enemy.position = tile_center(tile)
-		enemy.dropped_loot.connect(drop_loot)
-		enemies.add_child(enemy)
+	var total: int = 0
+	for amount: int in enemy_list.values():
+		total += amount
+	var near_left: int = ceili(total / 3.0)
+
+	for enemy_scene: PackedScene in enemy_list:
+		var left: int = enemy_list[enemy_scene]
+		while left > 0:
+			# If there is no room nearby, they simply start further away.
+			var tiles: Array[Vector2i] = near if near_left > 0 and not near.is_empty() else far
+			if tiles.is_empty():
+				return
+			var where: Vector2 = tile_center(tiles.pop_back())
+			var enemy: Enemy = add_enemy(enemy_scene, where)
+			var group: int = mini(enemy.group_size, left)
+			for i: int in range(1, group):
+				# The rest of the group shares the tile.
+				add_enemy(enemy_scene, where + Vector2(4, 0).rotated(TAU * i / group))
+			left -= group
+			near_left -= group
+
+
+func add_enemy(enemy_scene: PackedScene, where: Vector2) -> Enemy:
+	var enemy: Enemy = enemy_scene.instantiate()
+	enemy.position = where
+	enemy.dropped_loot.connect(drop_loot)
+	if enemy is MoleMiner:
+		enemy.threw_stone.connect(add_stone)
+	enemies.add_child(enemy)
+	return enemy
+
+
+func add_stone(where: Vector2, direction: Vector2) -> void:
+	var stone: Stone = STONE_SCENE.instantiate()
+	stone.position = where
+	stone.direction = direction
+	add_child(stone)
 
 
 func add_rock(tile: Vector2i, item: ItemData, breakable: bool) -> void:

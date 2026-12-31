@@ -3,6 +3,9 @@ extends GameTest
 ## In Godot, open combat_test.tscn and press F6 to run it.
 
 const CRAWLER: PackedScene = preload("res://enemies/crawler.tscn")
+const MITE: PackedScene = preload("res://enemies/mite.tscn")
+const MOLE_MINER: PackedScene = preload("res://enemies/mole_miner.tscn")
+const BIG_MOLE: PackedScene = preload("res://enemies/big_mole.tscn")
 
 var iron: ItemData = load("res://items/scrap_iron.tres")
 var quick_dig: MissionData = load("res://missions/mining/quick_dig.tres")
@@ -20,7 +23,7 @@ func run() -> void:
 	for enemy: Enemy in enemies.get_children():
 		all_connected = all_connected and enemy.dropped_loot.is_connected(scene().drop_loot)
 	check("Every enemy in the mine can drop loot", all_connected)
-	check("The mission decides how many enemies", enemies.get_child_count() == quick_dig.enemy_count)
+	check("The mission decides how many enemies", enemies.get_child_count() == 11 and quick_dig.enemies[CRAWLER] == 8)
 	var far_enough: bool = true
 	var in_rock: bool = false
 	for enemy: Enemy in enemies.get_children():
@@ -78,6 +81,10 @@ func run() -> void:
 	enemy.queue_free()
 
 	await check_tunnel(player)
+	await check_mites(player)
+	await check_mole_miner(player)
+	await check_big_mole(player)
+	player.health = 6
 
 	# Running out of health.
 	for i: int in 4:
@@ -99,6 +106,129 @@ func run() -> void:
 	await start_mine()
 	check("Being rested gives an extra heart", scene().get_node("Player").health == 10)
 	await shot("mine_rested")
+	await check_all_missions()
+
+
+func check_mites(player: Player) -> void:
+	player.position = Vector2(300, 300)
+	player.health = 8
+	player.face(Vector2.RIGHT)
+	var mites: Array[Enemy] = []
+	for i: int in 3:
+		mites.append(scene().add_enemy(MITE, Vector2(380 + i * 8, 296 + i * 4)))
+	await wait(0.4)
+	await shot("mites")
+	send_key(KEY_SPACE, true)
+	await wait(2.5)
+	send_key(KEY_SPACE, false)
+	var left: int = mites.filter(func(mite: Variant) -> bool: return is_instance_valid(mite)).size()
+	check("One hit is enough for a mite", left <= 1)
+	clear_mine()
+	await wait(0.1)
+
+
+func check_mole_miner(player: Player) -> void:
+	player.position = Vector2(300, 300)
+	player.health = 8
+	player.safe_time_left = 0.0
+	var mole: MoleMiner = scene().add_enemy(MOLE_MINER, Vector2(380, 300))
+	await wait(0.8)
+	check("It warns you before it throws", mole.sprite.modulate == MoleMiner.AIM_COLOR and find_stone() == null)
+	await wait(0.35)
+	check("Then it throws a stone", find_stone() != null)
+	await shot("mole_miner")
+	await wait(1.0)
+	check("A stone costs half a heart", player.health == 7 and find_stone() == null)
+
+	# Step aside after the throw.
+	player.position = Vector2(300, 300)
+	player.safe_time_left = 0.0
+	mole.position = Vector2(385, 300)
+	mole.time_until_throw = 0.05
+	await wait(0.15)
+	await hold(KEY_S, 0.5)
+	await wait(0.6)
+	check("You can dodge a stone", player.health == 7)
+
+	mole.position = player.position + Vector2(30, 0)
+	mole.time_until_throw = 2.0
+	await wait(1.0)
+	check("It backs away when you come close", mole.position.distance_to(player.position) > 44.0)
+
+	# A stone breaks on rock.
+	for stone: Node in scene().get_children().filter(func(node: Node) -> bool: return node is Stone):
+		stone.free()
+	mole.free()
+	scene().add_rock(Vector2i(25, 10), null, true)
+	scene().add_stone(Vector2(360, 168), Vector2.RIGHT)
+	await wait(0.8)
+	check("Stones break on rocks", find_stone() == null)
+	clear_mine()
+	await wait(0.1)
+
+
+func check_big_mole(player: Player) -> void:
+	player.position = Vector2(300, 300)
+	player.health = 8
+	player.safe_time_left = 0.0
+	var mole: BigMole = scene().add_enemy(BIG_MOLE, Vector2(370, 300))
+	await wait(0.3)
+	check("It gets ready first", mole.state == BigMole.State.GETTING_READY and mole.position.x > 365.0)
+	await shot("big_mole_ready")
+	await wait(1.0)
+	check("Its charge costs a whole heart", player.health == 6)
+	await wait(0.4)
+	check("Then it rests", mole.state == BigMole.State.RESTING)
+
+	# Dodge the next one by stepping aside.
+	mole.position = Vector2(370, 300)
+	player.position = Vector2(300, 300)
+	player.safe_time_left = 0.0
+	player.knockback = Vector2.ZERO
+	mole.state = BigMole.State.WALKING
+	await wait(0.1)
+	await hold(KEY_S, 0.6)
+	await wait(0.6)
+	check("You can dodge a charge", player.health == 6)
+	await shot("big_mole_rest")
+
+	mole.hit(Vector2.RIGHT, 9.0)
+	check("It is tough", not mole.is_queued_for_deletion())
+	mole.hit(Vector2.RIGHT, 1.0)
+	await wait(0.1)
+	var found: Array[Node] = scene().get_children().filter(func(node: Node) -> bool: return node is Pickup)
+	check("It always drops three materials", found.size() == 3)
+	await shot("big_mole_loot")
+	for pickup: Node in found:
+		pickup.queue_free()
+	await wait(0.1)
+
+
+## Every mission must build the right enemies, all outside the rocks.
+func check_all_missions() -> void:
+	for file: String in ["quick_dig", "deep_dig", "golden_vein"]:
+		var mission: MissionData = load("res://missions/mining/%s.tres" % file)
+		GameState.current_mission = mission
+		await go_to(MINE_PATH)
+		var counts: Dictionary = {}
+		var in_rock: bool = false
+		for enemy: Enemy in scene().get_node("Enemies").get_children():
+			counts[enemy.scene_file_path] = counts.get(enemy.scene_file_path, 0) + 1
+			for rock: Rock in scene().get_node("Rocks").get_children():
+				if rock.position.distance_to(enemy.position) < 8.0:
+					in_rock = true
+		var right: bool = counts.size() == mission.enemies.size()
+		for enemy_scene: PackedScene in mission.enemies:
+			right = right and counts.get(enemy_scene.resource_path, 0) == mission.enemies[enemy_scene]
+		check("%s has the right enemies" % mission.title, right and not in_rock)
+		await shot("mission_" + file)
+
+
+func find_stone() -> Stone:
+	for node: Node in scene().get_children():
+		if node is Stone and not node.is_queued_for_deletion():
+			return node
+	return null
 
 
 ## A crawler that is a bit too high or too low must still enter a one-tile tunnel.
@@ -179,6 +309,9 @@ func clear_mine() -> void:
 		enemy.queue_free()
 	for rock: Node in scene().get_node("Rocks").get_children():
 		rock.queue_free()
+	for node: Node in scene().get_children():
+		if node is Pickup or node is Stone:
+			node.queue_free()
 
 
 func add_enemy(where: Vector2) -> Enemy:

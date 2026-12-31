@@ -1,0 +1,36 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://enemies/enemy.gd" id="1"]
+[ext_resource type="Texture2D" path="res://enemies/mite.png" id="2"]
+
+[sub_resource type="RectangleShape2D" id="Body"]
+size = Vector2(6, 6)
+
+[sub_resource type="RectangleShape2D" id="Touch"]
+size = Vector2(8, 8)
+
+[node name="Mite" type="CharacterBody2D"]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1")
+health = 1.0
+drop_chance = 0.25
+chase_speed = 68.0
+wander_speed = 30.0
+sight = 110.0
+group_size = 3
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("Body")
+
+[node name="SightRay" type="RayCast2D" parent="."]
+enabled = false
+
+[node name="TouchArea" type="Area2D" parent="."]
+collision_layer = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TouchArea"]
+shape = SubResource("Touch")

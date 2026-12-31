@@ -44,7 +44,7 @@ Done when: a full mini dungeon is fun to replay.
 
 - [x] A. Health (4 hearts, with halves), damage and the death rule
 - [x] B. First weapon (the drill) and first enemy (the crawler), with loot
-- [ ] C. More enemies
+- [x] C. More enemies: mites, mole miners and big moles
 - [ ] D. Mini dungeons made of rooms
 - [ ] E. Mini boss and rare materials
 - [ ] F. Teleporter
