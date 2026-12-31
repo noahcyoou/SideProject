@@ -33,7 +33,7 @@ var storage: Dictionary[ItemData, int] = {}
 ## The prices you chose. Materials without one use their normal price.
 var prices: Dictionary[ItemData, int] = {}
 var requests: Array[CustomerRequest] = []
-## Upgrade -> how many times you bought it. You never lose these.
+## Upgrade -> how many steps you bought. You never lose these.
 var upgrades: Dictionary[UpgradeData, int] = {}
 
 ## You can open the shop, and sleep, once after each mission.
@@ -105,24 +105,30 @@ func sell(item: ItemData, price: int) -> bool:
 
 # --- Upgrades ---
 
-func upgrade_level(upgrade: UpgradeData) -> int:
-	return mini(upgrades.get(upgrade, 0), upgrade.max_level())
+## How many steps you have bought.
+func upgrade_step(upgrade: UpgradeData) -> int:
+	return mini(upgrades.get(upgrade, 0), upgrade.max_steps())
+
+
+## Which version you own: 0 is Mk 1, 1 is Mk 2...
+func upgrade_version(upgrade: UpgradeData) -> int:
+	return upgrade.version(upgrade_step(upgrade))
 
 
 ## What an upgrade gives you right now, for example 16 places in the backpack.
 func value_of(upgrade: UpgradeData) -> float:
-	return upgrade.values[upgrade_level(upgrade)]
+	return upgrade.values[upgrade_step(upgrade)]
 
 
-## Pays for the next level. Returns false when something is missing.
+## Pays for the next step. Returns false when something is missing.
 func buy_upgrade(upgrade: UpgradeData) -> bool:
-	var next: int = upgrade_level(upgrade)
-	if next >= upgrade.max_level() or level < upgrade.needed_levels[next] or money < upgrade.money[next]:
+	var step: int = upgrade_step(upgrade)
+	if step >= upgrade.max_steps() or level < upgrade.needed_level(step) or money < upgrade.price(step):
 		return false
-	if not remove_from_storage(upgrade.materials[next], upgrade.amounts[next]):
+	if not remove_from_storage(upgrade.material(step), upgrade.material_amount(step)):
 		return false
-	money -= upgrade.money[next]
-	upgrades[upgrade] = next + 1
+	money -= upgrade.price(step)
+	upgrades[upgrade] = step + 1
 	changed.emit()
 	return true
 
@@ -189,10 +195,10 @@ func fail_mission() -> void:
 
 ## Your suit gives the hearts. Health is counted in half hearts, so 4 hearts is 8.
 func max_health() -> int:
-	var hearts: int = int(value_of(SUIT))
+	var hearts: float = value_of(SUIT)
 	if is_rested:
 		hearts += 1
-	return hearts * 2
+	return roundi(hearts * 2.0)
 
 
 ## Each level needs more XP than the one before.

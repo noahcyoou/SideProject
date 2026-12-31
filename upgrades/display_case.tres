@@ -1,16 +1,22 @@
-[gd_resource type="Resource" script_class="UpgradeData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://upgrades/upgrade_data.gd" id="1"]
 [ext_resource type="Script" path="res://items/item_data.gd" id="2"]
-[ext_resource type="Resource" path="res://items/cryo_crystal.tres" id="3"]
-[ext_resource type="Resource" path="res://items/star_gold.tres" id="4"]
+[ext_resource type="Resource" path="res://items/copper.tres" id="3"]
+[ext_resource type="Resource" path="res://items/cryo_crystal.tres" id="4"]
+[ext_resource type="Resource" path="res://items/star_gold.tres" id="5"]
 
 [resource]
 script = ExtResource("1")
-title = "Bigger display case"
-effect = "Aliens at once"
-values = Array[float]([4.0, 5.0, 6.0])
-money = Array[int]([150, 320])
+names = Array[String](["Case Mk 1", "Case Mk 2", "Case Mk 3"])
+effect = "Visitors %"
+values = Array[float]([100.0, 105.0, 110.0, 115.0, 120.0, 140.0, 145.0, 150.0, 155.0, 160.0, 200.0])
+first_price = 50
+price_growth = 1.25
+big_step_price = 2.0
 materials = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4")])
-amounts = Array[int]([4, 3])
-needed_levels = Array[int]([2, 3])
+amounts = Array[int]([2, 3])
+needed_levels = Array[int]([1, 3])
+big_materials = Array[ExtResource("2")]([ExtResource("4"), ExtResource("5")])
+big_amounts = Array[int]([5, 6])
+big_needed_levels = Array[int]([3, 6])

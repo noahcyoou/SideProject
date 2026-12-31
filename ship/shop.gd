@@ -146,14 +146,14 @@ func _on_hours_timer_timeout() -> void:
 
 # --- Customers ---
 
-## A bigger display case lets more aliens look at once.
+## Each new version of the display case lets one more alien look at once.
 func extra_customers() -> int:
-	return int(GameState.value_of(GameState.DISPLAY_CASE) - GameState.DISPLAY_CASE.values[0])
+	return GameState.upgrade_version(GameState.DISPLAY_CASE)
 
 
 func wait_for_next_customer() -> void:
-	# It also attracts them faster: 25% more visitors for each extra place.
-	arrival_timer.start(randf_range(min_wait, max_wait) / (1.0 + 0.25 * extra_customers()))
+	# A better case also attracts more visitors. 120 means 20% more.
+	arrival_timer.start(randf_range(min_wait, max_wait) / (GameState.value_of(GameState.DISPLAY_CASE) / 100.0))
 
 
 func _on_arrival_timer_timeout() -> void:

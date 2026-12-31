@@ -9,6 +9,7 @@ signal died
 
 var facing: Vector2 = Vector2.DOWN
 var time_until_next_hit: float = 0.0
+var drill_size: float = 1.0
 ## Counted in half hearts.
 var health: int = 1
 var safe_time_left: float = 0.0
@@ -22,6 +23,11 @@ var knockback: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	health = GameState.max_health()
+	# Each new version of the drill is bigger, and reaches a bit further.
+	var version: int = GameState.upgrade_version(GameState.DRILL_POWER)
+	drill_size = 1.0 + 0.5 * version
+	drill.scale = Vector2.ONE * drill_size
+	face(facing)
 
 
 # Godot calls this about 60 times per second. "delta" is the time since the last call.
@@ -43,7 +49,9 @@ func _physics_process(delta: float) -> void:
 
 	time_until_next_hit -= delta
 	if Input.is_action_pressed("mine") and time_until_next_hit <= 0.0:
-		time_until_next_hit = 1.0 / GameState.value_of(GameState.DRILL_SPEED)
+		# Adding, instead of setting, keeps the tiny bit of time left over.
+		# Without it, a small speed upgrade would change nothing.
+		time_until_next_hit = maxf(time_until_next_hit, -delta) + 1.0 / GameState.value_of(GameState.DRILL_SPEED)
 		use_drill()
 
 
@@ -53,15 +61,16 @@ func face(direction: Vector2) -> void:
 		facing = Vector2(signf(direction.x), 0.0)
 	else:
 		facing = Vector2(0.0, signf(direction.y))
-	mining_ray.target_position = facing * 14.0
-	attack_area.position = facing * 12.0
-	drill.position = facing * 8.0
+	var extra: float = (drill_size - 1.0) * 8.0
+	mining_ray.target_position = facing * (14.0 + extra)
+	attack_area.position = facing * (12.0 + extra)
+	drill.position = facing * (8.0 + extra / 2.0)
 	drill.rotation = facing.angle()
 
 
 ## Hits what is in front of the player: enemies first, then rock.
 func use_drill() -> void:
-	var power: int = int(GameState.value_of(GameState.DRILL_POWER))
+	var power: float = GameState.value_of(GameState.DRILL_POWER)
 	var enemies: Array[Node2D] = attack_area.get_overlapping_bodies()
 	if not enemies.is_empty():
 		for enemy: Node2D in enemies:

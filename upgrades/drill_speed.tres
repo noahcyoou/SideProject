@@ -8,10 +8,15 @@
 
 [resource]
 script = ExtResource("1")
-title = "Faster drill"
+names = Array[String](["Motor Mk 1", "Motor Mk 2", "Motor Mk 3"])
 effect = "Hits per second"
-values = Array[float]([4.0, 5.0, 6.0, 7.0])
-money = Array[int]([100, 220, 400])
-materials = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5")])
-amounts = Array[int]([4, 5, 3])
-needed_levels = Array[int]([1, 2, 4])
+values = Array[float]([4.0, 4.2, 4.4, 4.6, 4.8, 5.5, 5.7, 5.9, 6.1, 6.3, 7.0])
+first_price = 50
+price_growth = 1.25
+big_step_price = 2.0
+materials = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4")])
+amounts = Array[int]([2, 3])
+needed_levels = Array[int]([1, 3])
+big_materials = Array[ExtResource("2")]([ExtResource("4"), ExtResource("5")])
+big_amounts = Array[int]([5, 6])
+big_needed_levels = Array[int]([3, 6])

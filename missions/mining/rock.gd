@@ -9,7 +9,7 @@ signal dropped_item(item: ItemData, where: Vector2)
 var item: ItemData = null
 ## The edges of the mine can't be broken.
 var breakable: bool = true
-var hits_left: int = 1
+var hits_left: float = 1.0
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var ore: Sprite2D = $Ore
@@ -24,11 +24,11 @@ func _ready() -> void:
 		sprite.modulate = Color(0.4, 0.4, 0.5)
 
 
-func hit(power: int) -> void:
+func hit(power: float) -> void:
 	if not breakable:
 		return
 	hits_left -= power
-	if hits_left > 0:
+	if hits_left > 0.01:
 		flash()
 		return
 	# With no room left, the material falls on the ground.

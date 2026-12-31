@@ -1,16 +1,22 @@
-[gd_resource type="Resource" script_class="UpgradeData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://upgrades/upgrade_data.gd" id="1"]
 [ext_resource type="Script" path="res://items/item_data.gd" id="2"]
 [ext_resource type="Resource" path="res://items/scrap_iron.tres" id="3"]
-[ext_resource type="Resource" path="res://items/star_gold.tres" id="4"]
+[ext_resource type="Resource" path="res://items/cryo_crystal.tres" id="4"]
+[ext_resource type="Resource" path="res://items/star_gold.tres" id="5"]
 
 [resource]
 script = ExtResource("1")
-title = "Stronger drill"
-effect = "Drill power"
-values = Array[float]([1.0, 2.0, 3.0])
-money = Array[int]([120, 350])
+names = Array[String](["Drill Mk 1", "Drill Mk 2", "Drill Mk 3"])
+effect = "Power"
+values = Array[float]([1.0, 1.2, 1.35, 1.5, 1.75, 2.25, 2.4, 2.7, 3.0, 3.4, 4.0])
+first_price = 50
+price_growth = 1.25
+big_step_price = 2.0
 materials = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4")])
-amounts = Array[int]([4, 4])
+amounts = Array[int]([2, 3])
 needed_levels = Array[int]([1, 3])
+big_materials = Array[ExtResource("2")]([ExtResource("4"), ExtResource("5")])
+big_amounts = Array[int]([5, 6])
+big_needed_levels = Array[int]([3, 6])

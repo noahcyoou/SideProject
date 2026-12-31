@@ -19,14 +19,19 @@ func run() -> void:
 
 func check_upgrade_files() -> void:
 	for upgrade: UpgradeData in GameState.ALL_UPGRADES:
-		var count: int = upgrade.max_level()
-		check("%s has a price for each level" % upgrade.title, upgrade.money.size() == count and upgrade.materials.size() == count and upgrade.amounts.size() == count and upgrade.needed_levels.size() == count)
+		var complete: bool = upgrade.max_steps() == (upgrade.names.size() - 1) * UpgradeData.STEPS
+		for step: int in upgrade.max_steps():
+			complete = complete and upgrade.material(step) != null and upgrade.material_amount(step) > 0 and upgrade.needed_level(step) > 0
+			complete = complete and upgrade.values[step + 1] > upgrade.values[step]
+			if step > 0 and not upgrade.is_big(step - 1):
+				complete = complete and upgrade.price(step) > upgrade.price(step - 1)
+		check("%s: every step is complete and better" % upgrade.names[0], complete)
 
 
 func check_market() -> void:
 	GameState.new_game()
 	GameState.storage = {iron: 6, copper: 5}
-	GameState.money = 230
+	GameState.money = 100
 	GameState.can_open_shop = true
 	await go_to(SHIP_PATH)
 	var shop: Shop = scene().get_node("Shop")
@@ -58,19 +63,36 @@ func check_market() -> void:
 	check("You stand still while you choose", player.position == before)
 	window.upgrade_rows.get_child(0).grab_focus()
 	await tap(KEY_ENTER)
-	check("You pay with money and materials", GameState.money == 110 and GameState.storage.get(iron, 0) == 2)
-	check("The drill is stronger", GameState.value_of(GameState.DRILL_POWER) == 2.0)
-	check("What you used leaves the case", shop.amount_for_sale(iron) == 2)
+	check("You pay with money and materials", GameState.money == 50 and GameState.storage.get(iron, 0) == 4)
+	check("The drill is a bit stronger", GameState.value_of(GameState.DRILL_POWER) == 1.2 and GameState.upgrade_version(GameState.DRILL_POWER) == 0)
+	check("What you used leaves the case", shop.amount_for_sale(iron) == 4)
 	await shot("bought")
+	window.buy(GameState.DRILL_POWER)
+	check("The next step costs more", GameState.money == 50 and window.missing(GameState.DRILL_POWER) == "Not enough money")
+
+	# The 5th step is the big one.
+	GameState.upgrades[GameState.DRILL_POWER] = 4
+	GameState.money = 1000
+	GameState.storage[cryo] = 5
+	GameState.changed.emit()
+	check("The big step needs a higher level", window.missing(GameState.DRILL_POWER) == "Unlocks at level 3")
+	GameState.level = 3
+	GameState.changed.emit()
+	await shot("big_step")
+	window.upgrade_rows.get_child(0).grab_focus()
 	await tap(KEY_ENTER)
-	check("Enter twice doesn't buy twice", GameState.money == 110 and not window.visible)
+	check("Five steps give you the Drill Mk 2", GameState.upgrade_version(GameState.DRILL_POWER) == 1 and GameState.value_of(GameState.DRILL_POWER) == 2.25)
+	check("It costs twice as much", GameState.money == 1000 - 245 and not GameState.storage.has(cryo))
+	await shot("drill_mk2")
+	GameState.level = 1
+	GameState.money = 30
+	await tap(KEY_ESCAPE)
 
 	await use_stall(market.shipyard_zone)
 	var backpack_row: Button = window.upgrade_rows.get_child(0)
 	check("You can't buy without enough", backpack_row.disabled)
 	window.buy(GameState.BACKPACK)
-	check("Even by insisting", GameState.money == 110 and GameState.backpack_size() == 12)
-	check("Some upgrades need a higher level", window.missing(GameState.DISPLAY_CASE).begins_with("Unlocks"))
+	check("Even by insisting", GameState.money == 30 and GameState.backpack_size() == 12)
 	await shot("shipyard")
 	await tap(KEY_ESCAPE)
 
@@ -78,7 +100,8 @@ func check_market() -> void:
 	var customer: Customer = Customer.new()
 	customer.carrying = copper
 	shop.customers.append(customer)
-	GameState.storage[copper] = 3
+	GameState.money = 100
+	GameState.storage[copper] = 2
 	check("You can't use what a customer is holding", window.missing(GameState.BOOTS) == "Not enough Copper")
 	shop.customers.erase(customer)
 	customer.free()
@@ -97,7 +120,7 @@ func check_market() -> void:
 	await tap(KEY_E)
 	check("The register works after a visit", shop.line.size() < line)
 	shop.close()
-	check("The report shows what you spent", "Spent at the market: 120" in scene().get_node("ReportPanel").visitors_label.text)
+	check("The report shows what you spent", "Spent at the market: 295" in scene().get_node("ReportPanel").visitors_label.text)
 	await shot("report_spent")
 	await tap(KEY_ENTER)
 
@@ -139,27 +162,29 @@ func check_closing_time() -> void:
 func check_effects() -> void:
 	GameState.new_game()
 	for upgrade: UpgradeData in GameState.ALL_UPGRADES:
-		GameState.upgrades[upgrade] = upgrade.max_level()
-	check("A better suit gives more hearts", GameState.max_health() == 14)
-	check("A bigger backpack holds more", GameState.backpack_size() == 20)
+		GameState.upgrades[upgrade] = upgrade.max_steps()
+	check("A better suit gives more hearts", GameState.max_health() == 20)
+	check("A bigger backpack holds more", GameState.backpack_size() == 30)
 	GameState.is_rested = true
 	GameState.current_mission = load("res://missions/mining/quick_dig.tres")
 	await go_to(MINE_PATH)
 	var player: Player = scene().get_node("Player")
 	var hud: CanvasLayer = scene().get_node("Hud")
-	check("You start with all your hearts", player.health == 16)
-	check("They all fit on the screen", hud.lost_hearts.position.x + hud.lost_hearts.size.x * 2.0 <= 632.0 and hud.lost_hearts.position.x > 400.0)
+	check("You start with all your hearts", player.health == 22)
+	check("They all fit on the screen", hud.lost_hearts.position.x + hud.lost_hearts.size.x * 2.0 <= 632.0 and hud.lost_hearts.position.x > 330.0)
 	await shot("all_hearts")
 	for node: Node in scene().get_node("Enemies").get_children() + scene().get_node("Rocks").get_children():
 		node.queue_free()
 	await wait(0.1)
 	player.position = Vector2(300, 300)
 	await hold(KEY_D, 1.0)
-	check("Light boots are faster", absf(player.position.x - 410.0) < 6.0)
+	check("Better boots are faster", absf(player.position.x - 420.0) < 6.0)
+	check("The Drill Mk 3 is twice as big", player.drill.scale.x == 2.0)
+	await shot("drill_mk3")
 
 	scene().add_rock(Vector2i(30, 30), copper, true)
 	var rock: Rock = scene().get_node("Rocks").get_child(-1)
-	rock.hit(int(GameState.value_of(GameState.DRILL_POWER)))
+	rock.hit(GameState.value_of(GameState.DRILL_POWER))
 	check("A strong drill breaks copper in one hit", rock.is_queued_for_deletion() and GameState.backpack.get(copper, 0) == 1)
 	var enemy: Enemy = load("res://enemies/crawler.tscn").instantiate()
 	enemy.position = player.position + Vector2(14, 0)
@@ -175,7 +200,7 @@ func check_big_case() -> void:
 	GameState.new_game()
 	GameState.storage = {copper: 30}
 	GameState.set_price(copper, 1)
-	GameState.upgrades[GameState.DISPLAY_CASE] = 2
+	GameState.upgrades[GameState.DISPLAY_CASE] = 10
 	GameState.can_open_shop = true
 	await go_to(SHIP_PATH)
 	var shop: Shop = scene().get_node("Shop")
@@ -204,14 +229,14 @@ func check_big_case() -> void:
 func check_saving() -> void:
 	GameState.new_game()
 	check("A new game has no upgrades", GameState.backpack_size() == 12 and GameState.max_health() == 8)
-	GameState.upgrades[GameState.BACKPACK] = 1
-	GameState.upgrades[GameState.SUIT] = 2
+	GameState.upgrades[GameState.BACKPACK] = 5
+	GameState.upgrades[GameState.SUIT] = 1
 	GameState.save_game()
 	GameState.new_game()
 	GameState.load_game()
-	check("Upgrades are saved", GameState.backpack_size() == 16 and GameState.max_health() == 12)
+	check("Upgrades are saved", GameState.backpack_size() == 20 and GameState.max_health() == 9)
 	GameState.fail_mission()
-	check("You keep them when you pass out", GameState.backpack_size() == 16)
+	check("You keep them when you pass out", GameState.backpack_size() == 20)
 	var old_save: Dictionary = GameState.to_data()
 	old_save.erase("upgrades")
 	GameState.from_data(old_save)

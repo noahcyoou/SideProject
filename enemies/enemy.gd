@@ -7,7 +7,7 @@ signal dropped_loot(where: Vector2)
 
 const TILE: float = 16.0
 
-@export var health: int = 3
+@export var health: float = 3.0
 ## The chance that it drops a material. 0.6 means 6 times out of 10.
 @export_range(0.0, 1.0) var drop_chance: float = 0.6
 ## Half hearts you lose when it touches you.
@@ -77,9 +77,9 @@ func can_see(player: Player) -> bool:
 	return sight_ray.get_collider() == player
 
 
-func hit(direction: Vector2, power: int) -> void:
+func hit(direction: Vector2, power: float) -> void:
 	health -= power
-	if health <= 0:
+	if health < 0.01:
 		if randf() < drop_chance:
 			dropped_loot.emit(position)
 		queue_free()

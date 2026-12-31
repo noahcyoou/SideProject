@@ -26,9 +26,8 @@ func open(title: String, upgrades: Array[UpgradeData], new_shop: Shop) -> void:
 		upgrade_rows.remove_child(row)
 		row.queue_free()
 	for upgrade: UpgradeData in upgrades:
-		var row: Button = Button.new()
-		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		row.set_meta("upgrade", upgrade)
+		var row: UpgradeRow = UpgradeRow.new()
+		row.upgrade = upgrade
 		row.pressed.connect(buy.bind(upgrade))
 		upgrade_rows.add_child(row)
 	show()
@@ -51,52 +50,46 @@ func buy(upgrade: UpgradeData) -> void:
 	if not missing(upgrade).is_empty():
 		refresh()
 		return
-	var next: int = GameState.upgrade_level(upgrade)
+	var step: int = GameState.upgrade_step(upgrade)
 	if not GameState.buy_upgrade(upgrade):
 		return
 	# The game is saved when your shop closes, with today's sales.
-	shop.report.spent += upgrade.money[next]
-	result.text = "%s! %s: %d" % [upgrade.title, upgrade.effect, GameState.value_of(upgrade)]
-	# So that pressing Enter twice doesn't buy the next one by mistake.
-	close_button.grab_focus()
+	shop.report.spent += upgrade.price(step)
+	var version: String = upgrade.names[GameState.upgrade_version(upgrade)]
+	var value: String = UpgradeData.pretty(GameState.value_of(upgrade))
+	if upgrade.is_big(step):
+		result.text = "YOU GOT THE %s!   %s: %s" % [version.to_upper(), upgrade.effect, value]
+	else:
+		result.text = "%s improved.   %s: %s" % [version, upgrade.effect, value]
 
 
-## Why you can't buy the next level, or nothing when you can.
+## Why you can't buy the next step, or nothing when you can.
 func missing(upgrade: UpgradeData) -> String:
-	var next: int = GameState.upgrade_level(upgrade)
-	if next >= upgrade.max_level():
+	var step: int = GameState.upgrade_step(upgrade)
+	if step >= upgrade.max_steps():
 		return "Fully upgraded"
-	if GameState.level < upgrade.needed_levels[next]:
-		return "Unlocks at level %d" % upgrade.needed_levels[next]
-	if GameState.money < upgrade.money[next]:
+	if GameState.level < upgrade.needed_level(step):
+		return "Unlocks at level %d" % upgrade.needed_level(step)
+	if GameState.money < upgrade.price(step):
 		return "Not enough money"
 	# What a customer is holding is no longer yours to use.
-	if shop.amount_available(upgrade.materials[next]) < upgrade.amounts[next]:
-		return "Not enough %s" % upgrade.materials[next].display_name
+	if shop.amount_available(upgrade.material(step)) < upgrade.material_amount(step):
+		return "Not enough %s" % upgrade.material(step).display_name
 	return ""
 
 
 func refresh() -> void:
 	if not visible:
 		return
-	for row: Button in upgrade_rows.get_children():
-		var upgrade: UpgradeData = row.get_meta("upgrade")
-		var next: int = GameState.upgrade_level(upgrade)
-		var problem: String = missing(upgrade)
-		if next >= upgrade.max_level():
-			row.text = "%s    %s: %d\n%s" % [upgrade.title, upgrade.effect, upgrade.values[next], problem]
-		else:
-			var material: ItemData = upgrade.materials[next]
-			row.text = "%s    %s: %d, then %d\n%d money + %d %s (you have %d)" % [upgrade.title, upgrade.effect, upgrade.values[next], upgrade.values[next + 1], upgrade.money[next], upgrade.amounts[next], material.display_name, maxi(shop.amount_available(material), 0)]
-			row.text += "    " + (problem if not problem.is_empty() else "BUY")
-		row.disabled = not problem.is_empty()
-		row.focus_mode = Control.FOCUS_NONE if row.disabled else Control.FOCUS_ALL
+	for row: UpgradeRow in upgrade_rows.get_children():
+		var step: int = mini(GameState.upgrade_step(row.upgrade), row.upgrade.max_steps() - 1)
+		row.refresh(missing(row.upgrade), maxi(shop.amount_available(row.upgrade.material(step)), 0))
 	if get_viewport().gui_get_focus_owner() == null:
 		close_button.grab_focus()
 
 
 func select_first_button() -> void:
-	for row: Button in upgrade_rows.get_children():
+	for row: UpgradeRow in upgrade_rows.get_children():
 		if not row.disabled:
 			row.grab_focus()
 			return
