@@ -5,9 +5,10 @@ const ROCK_SCENE: PackedScene = preload("res://missions/mining/rock.tscn")
 const LEAPER_SCENE: PackedScene = preload("res://enemies/leaper.tscn")
 const STONE_SCENE: PackedScene = preload("res://enemies/stone.tscn")
 const PICKUP_SCENE: PackedScene = preload("res://items/pickup.tscn")
+const DEATH_SCENE: PackedScene = preload("res://missions/death_screen.tscn")
 const TILE: int = 16
-## Enemies drop what you would find this much deeper, so it's often rarer.
-const LOOT_DEPTH_BONUS: float = 0.3
+## Enemies drop what you would find this much deeper, so fighting pays better than digging.
+const LOOT_DEPTH_BONUS: float = 0.5
 ## Enemies start at least this many tiles away from you, so none sees you right away.
 const SAFE_TILES: float = 13.0
 ## One enemy out of three starts closer than this, so you meet some early.
@@ -173,7 +174,11 @@ func add_rock(tile: Vector2i, item: ItemData, breakable: bool) -> void:
 
 
 func drop_loot(where: Vector2) -> void:
-	drop_item(pick_material(minf(depth_at(where.y / TILE) + LOOT_DEPTH_BONUS, 1.0)), where)
+	var depth: float = minf(depth_at(where.y / TILE) + LOOT_DEPTH_BONUS, 1.0)
+	# Pick two and keep the most valuable, so beating an enemy is worth the danger.
+	var first: ItemData = pick_material(depth)
+	var second: ItemData = pick_material(depth)
+	drop_item(first if first.price > second.price else second, where)
 
 
 ## Puts a material on the ground.
@@ -217,11 +222,17 @@ func _on_exit_used() -> void:
 
 
 func _on_player_died() -> void:
+	# Copy the backpack first: failing the mission empties it.
+	var lost: Dictionary[ItemData, int] = GameState.backpack.duplicate()
 	GameState.fail_mission()
-	# Stop everything for a moment, so you can see what happened.
+	# The mine stands still while you watch the death scene.
 	player.set_physics_process(false)
 	exit_zone.set_process_unhandled_input(false)
 	enemies.process_mode = Node.PROCESS_MODE_DISABLED
-	player.modulate = Color(1.0, 0.3, 0.3)
-	await get_tree().create_timer(1.0).timeout
+	hud.hide()
+
+	var death_screen: DeathScreen = DEATH_SCENE.instantiate()
+	add_child(death_screen)
+	death_screen.play(player, lost)
+	await death_screen.finished
 	get_tree().change_scene_to_file("res://ship/ship.tscn")

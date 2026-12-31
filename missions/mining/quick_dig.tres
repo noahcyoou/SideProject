@@ -10,13 +10,13 @@ script = ExtResource("1")
 title = "Quick dig"
 description = "A small mine. Mostly common materials. Even here, one mistake hurts."
 required_level = 1
-goal = 8
+goal = 10
 xp = 30
 mine_size = Vector2i(44, 40)
 ore_chance = 0.15
 start_depth = 0.0
 enemies = Dictionary[PackedScene, int]({
-ExtResource("2"): 2,
+ExtResource("2"): 3,
 ExtResource("3"): 2,
-ExtResource("4"): 1
+ExtResource("4"): 2
 })

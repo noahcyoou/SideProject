@@ -42,7 +42,7 @@ Done when: earnings and XP unlock a new weapon or upgrade.
 
 Done when: a full mini dungeon is fun to replay.
 
-- [x] A. Health (4 hearts, with halves), damage and the death rule
+- [x] A. Health (4 hearts, with halves), damage, and the death scene (you lose your loot)
 - [x] B. First weapon (the drill) and first enemy, with loot
 - [x] C. Three dangerous enemies: a thrower, a jumper and a close fighter. More open mines
 - [ ] D. Mini dungeons made of rooms

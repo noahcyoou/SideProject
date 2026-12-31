@@ -12,7 +12,6 @@ motion_mode = 1
 script = ExtResource("1")
 health = 8.0
 drops = 2
-drop_chance = 0.75
 damage = 2
 chase_speed = 48.0
 

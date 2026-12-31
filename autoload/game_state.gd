@@ -181,11 +181,11 @@ func finish_mission() -> void:
 	changed.emit()
 
 
-## You ran out of health: you lose what you were carrying, and nothing else.
+## You died: you lose everything you were carrying. What is on your ship is safe.
 func fail_mission() -> void:
 	var lost: int = backpack_count()
 	backpack.clear()
-	mission_report = "You passed out and lost %d materials. Your money and XP are safe." % lost
+	mission_report = "You died and lost %d materials. You are back on your ship." % lost if lost > 0 else "You died. You are back on your ship."
 	is_rested = false
 	current_mission = null
 	can_open_shop = true

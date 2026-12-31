@@ -22,7 +22,7 @@ func run() -> void:
 	for enemy: Enemy in enemies.get_children():
 		all_connected = all_connected and enemy.dropped_loot.is_connected(scene().drop_loot)
 	check("Every enemy in the mine can drop loot", all_connected)
-	check("The mission decides how many enemies", enemies.get_child_count() == 5 and quick_dig.enemies[BRUTE] == 1)
+	check("The mission decides how many enemies", enemies.get_child_count() == 7 and quick_dig.enemies[BRUTE] == 2)
 	var far_enough: bool = true
 	var in_rock: bool = false
 	for enemy: Enemy in enemies.get_children():
@@ -80,11 +80,20 @@ func run() -> void:
 	check("You can't be hurt twice at once", player.health == hits - 1)
 	await wait(1.2)
 	player.take_damage(99, player.position + Vector2.RIGHT)
-	await wait(1.5)
+	await wait(0.7)
+	await shot("death_1")
+	await tap(KEY_E)
+	check("You can't skip the death scene by accident", scene_path() == MINE_PATH)
+	await wait(3.5)
+	await shot("death_2")
+	var words: DeathScreen = scene().get_children().filter(func(node: Node) -> bool: return node is DeathScreen)[0]
+	check("It shows what you lost", words.lost_label.text.contains("Scrap iron x4") and words.worth_label.text.contains("20"))
+	await tap(KEY_E)
+	await wait(0.3)
 	check("You wake up on the ship", scene_path() == SHIP_PATH)
 	check("You lose what you were carrying", GameState.backpack_count() == 0 and GameState.storage[iron] == 2)
 	check("You keep money and level", GameState.money == 50 and GameState.level == 1 and GameState.xp == 0)
-	await shot("passed_out")
+	await shot("after_death")
 
 	# Sleeping gives one more heart.
 	GameState.sleep()
@@ -341,6 +350,20 @@ func check_loot(player: Player) -> void:
 		if scene().pick_material(scene().depth_at(10.0) + scene().LOOT_DEPTH_BONUS).min_depth > 0.0:
 			rare += 1
 	check("Loot includes rarer materials early on", rare > 30)
+
+	# Enemies must drop better things than the rocks around them.
+	var rock_worth: int = 0
+	for i: int in 60:
+		rock_worth += scene().pick_material(scene().depth_at(20.0)).price
+		scene().drop_loot(Vector2(100, 320))
+	await wait(0.1)
+	var loot_worth: int = 0
+	for node: Node in scene().get_children():
+		if node is Pickup:
+			loot_worth += node.item.price
+			node.queue_free()
+	check("Enemy loot is worth more than rocks", loot_worth > rock_worth * 1.3)
+	await wait(0.1)
 
 
 func find_pickup() -> Pickup:
