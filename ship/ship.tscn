@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://ship/ship.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://b1b7q7bou6sq4" path="res://player/player.tscn" id="2"]
@@ -12,10 +12,9 @@
 [ext_resource type="Resource" path="res://customers/glorp.tres" id="10"]
 [ext_resource type="Resource" path="res://customers/zyrian.tres" id="11"]
 [ext_resource type="Script" path="res://ship/display_case.gd" id="12"]
-[ext_resource type="Script" path="res://ship/sky_window.gd" id="13"]
-[ext_resource type="Texture2D" path="res://ship/sun.png" id="14"]
+[ext_resource type="PackedScene" path="res://ship/sky_window.tscn" id="13"]
+[ext_resource type="PackedScene" path="res://market/market.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://ship/report_panel.tscn" id="15"]
-[ext_resource type="Texture2D" path="res://ship/stars.png" id="16"]
 
 [sub_resource type="RectangleShape2D" id="Wide"]
 size = Vector2(480, 32)
@@ -56,26 +55,12 @@ offset_bottom = 312.0
 mouse_filter = 2
 color = Color(0.2, 0.23, 0.3, 1)
 
-[node name="SkyWindow" type="ColorRect" parent="." node_paths=PackedStringArray("shop")]
-clip_contents = true
+[node name="SkyWindow" parent="." node_paths=PackedStringArray("shop") instance=ExtResource("13")]
 offset_left = 160.0
 offset_top = 75.0
 offset_right = 480.0
 offset_bottom = 101.0
-mouse_filter = 2
-script = ExtResource("13")
 shop = NodePath("../Shop")
-
-[node name="Stars" type="Node2D" parent="SkyWindow"]
-visible = false
-
-[node name="Sprite2D" type="Sprite2D" parent="SkyWindow/Stars"]
-texture = ExtResource("16")
-centered = false
-
-[node name="Sun" type="Sprite2D" parent="SkyWindow"]
-position = Vector2(14, 22)
-texture = ExtResource("14")
 
 [node name="Door" type="ColorRect" parent="."]
 offset_left = 292.0
@@ -84,6 +69,14 @@ offset_right = 348.0
 offset_bottom = 328.0
 mouse_filter = 2
 color = Color(0.85, 0.7, 0.35, 1)
+
+[node name="MarketDoor" type="ColorRect" parent="."]
+offset_left = 204.0
+offset_top = 312.0
+offset_right = 260.0
+offset_bottom = 328.0
+mouse_filter = 2
+color = Color(0.35, 0.75, 0.75, 1)
 
 [node name="Counter" type="ColorRect" parent="."]
 offset_left = 96.0
@@ -156,6 +149,13 @@ prompt = "E: Display case"
 position = Vector2(515, 150)
 prompt = "E: Sleep"
 
+[node name="MarketZone" parent="." instance=ExtResource("3")]
+position = Vector2(232, 290)
+prompt = "E: Market"
+
+[node name="Market" parent="." instance=ExtResource("14")]
+position = Vector2(0, 600)
+
 [node name="Message" type="Label" parent="."]
 offset_left = 80.0
 offset_top = 50.0
@@ -194,6 +194,12 @@ position = Vector2(376, 262)
 
 [node name="Right" type="Marker2D" parent="Shop/LookSpots"]
 position = Vector2(504, 262)
+
+[node name="Extra1" type="Marker2D" parent="Shop/LookSpots"]
+position = Vector2(472, 288)
+
+[node name="Extra2" type="Marker2D" parent="Shop/LookSpots"]
+position = Vector2(408, 288)
 
 [node name="Camera" type="Camera2D" parent="."]
 position = Vector2(320, 180)

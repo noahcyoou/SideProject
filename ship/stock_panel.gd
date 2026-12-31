@@ -6,6 +6,7 @@ signal closed
 const ROW_SCENE: PackedScene = preload("res://ship/stock_row.tscn")
 
 var shop: Shop = null
+var was_warned: bool = false
 
 @onready var title: Label = $Panel/Rows/Title
 @onready var item_rows: VBoxContainer = $Panel/Rows/Scroll/Items
@@ -22,6 +23,7 @@ func _ready() -> void:
 
 func open(new_shop: Shop) -> void:
 	shop = new_shop
+	was_warned = false
 	title.text = "Your shop is open" if shop.is_open else "What goes in the display case?"
 	main_button.text = "Back" if shop.is_open else "Open the shop"
 	close_shop_button.visible = shop.is_open
@@ -57,9 +59,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_main_pressed() -> void:
 	if not shop.is_open:
-		# Opening with empty shelves by mistake would waste the day.
-		if shop.for_sale.is_empty() and not GameState.storage.is_empty():
-			hint.text = "Put something on sale first: press + or All."
+		# Opening with empty shelves by mistake would waste the day, so ask first.
+		if shop.for_sale.is_empty() and not GameState.storage.is_empty() and not was_warned:
+			was_warned = true
+			hint.text = "Nothing is on sale. Press again to open just for the market."
 			return
 		shop.open()
 	close()

@@ -24,10 +24,10 @@ func _ready() -> void:
 		sprite.modulate = Color(0.4, 0.4, 0.5)
 
 
-func hit() -> void:
+func hit(power: int) -> void:
 	if not breakable:
 		return
-	hits_left -= 1
+	hits_left -= power
 	if hits_left > 0:
 		flash()
 		return

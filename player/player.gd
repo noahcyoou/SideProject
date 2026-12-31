@@ -4,10 +4,6 @@ extends CharacterBody2D
 signal health_changed
 signal died
 
-## Speed in pixels per second.
-@export var speed: float = 90.0
-## Seconds between two hits while you hold the mine key.
-@export var mining_delay: float = 0.25
 ## After a hit, nothing can hurt you for this long.
 @export var safe_seconds: float = 1.0
 
@@ -33,7 +29,8 @@ func _physics_process(delta: float) -> void:
 	# get_vector() reads the four actions and gives one direction.
 	# Its length is never more than 1, so diagonals are not faster.
 	var direction: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = direction * speed + knockback
+	# Your boots decide your speed, in pixels per second.
+	velocity = direction * GameState.value_of(GameState.BOOTS) + knockback
 	knockback = knockback.move_toward(Vector2.ZERO, 600.0 * delta)
 	move_and_slide()
 
@@ -46,7 +43,7 @@ func _physics_process(delta: float) -> void:
 
 	time_until_next_hit -= delta
 	if Input.is_action_pressed("mine") and time_until_next_hit <= 0.0:
-		time_until_next_hit = mining_delay
+		time_until_next_hit = 1.0 / GameState.value_of(GameState.DRILL_SPEED)
 		use_drill()
 
 
@@ -64,17 +61,18 @@ func face(direction: Vector2) -> void:
 
 ## Hits what is in front of the player: enemies first, then rock.
 func use_drill() -> void:
+	var power: int = int(GameState.value_of(GameState.DRILL_POWER))
 	var enemies: Array[Node2D] = attack_area.get_overlapping_bodies()
 	if not enemies.is_empty():
 		for enemy: Node2D in enemies:
 			if enemy is Enemy:
-				enemy.hit(facing)
+				enemy.hit(facing, power)
 		return
 
 	mining_ray.force_raycast_update()
 	var target: Object = mining_ray.get_collider()
 	if target is Rock:
-		target.hit()
+		target.hit(power)
 
 
 func take_damage(amount: int, from: Vector2) -> void:

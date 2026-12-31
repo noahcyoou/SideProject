@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://upgrades/upgrade_data.gd" id="1"]
+[ext_resource type="Script" path="res://items/item_data.gd" id="2"]
+[ext_resource type="Resource" path="res://items/cryo_crystal.tres" id="3"]
+[ext_resource type="Resource" path="res://items/star_gold.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "Bigger display case"
+effect = "Aliens at once"
+values = Array[float]([4.0, 5.0, 6.0])
+money = Array[int]([150, 320])
+materials = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4")])
+amounts = Array[int]([4, 3])
+needed_levels = Array[int]([2, 3])

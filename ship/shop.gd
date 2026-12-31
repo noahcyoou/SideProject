@@ -4,6 +4,8 @@ extends Node2D
 ## and line up at the register, where you serve them.
 
 signal closed(report: DayReport)
+## The 3 minutes are over. The last customers can still be inside.
+signal hours_ended
 ## Something to show on the ship's message line.
 signal message(text: String)
 ## Sent when the display case changes.
@@ -13,13 +15,16 @@ const CUSTOMER_SCENE: PackedScene = preload("res://customers/customer.tscn")
 ## After this many refusals in a row, the next visitor is one who will buy,
 ## if any species accepts one of your prices. It avoids long streaks of bad luck.
 const MAX_REFUSALS: int = 2
+const FIRST_LOOK_SPOTS: int = 3
+## The line goes down, then turns right when it reaches the wall.
+const LINE_TURNS_AFTER: int = 3
 
 ## How long the shop stays open, in seconds. 180 is 3 minutes.
 @export var open_seconds: float = 180.0
 ## The time between two customers is random, between these two values.
 @export var min_wait: float = 2.0
 @export var max_wait: float = 7.0
-## How many can be in the ship at the same time.
+## How many can be in the ship at the same time, before you upgrade the case.
 @export var max_customers: int = 4
 ## The species that can visit. Add your own .tres files here.
 @export var species_list: Array[SpeciesData] = []
@@ -130,6 +135,7 @@ func close() -> void:
 
 
 func _on_hours_timer_timeout() -> void:
+	hours_ended.emit()
 	# Nobody else comes in, but those inside can finish.
 	arrival_timer.stop()
 	if customers.is_empty():
@@ -140,13 +146,19 @@ func _on_hours_timer_timeout() -> void:
 
 # --- Customers ---
 
+## A bigger display case lets more aliens look at once.
+func extra_customers() -> int:
+	return int(GameState.value_of(GameState.DISPLAY_CASE) - GameState.DISPLAY_CASE.values[0])
+
+
 func wait_for_next_customer() -> void:
-	arrival_timer.start(randf_range(min_wait, max_wait))
+	# It also attracts them faster: 25% more visitors for each extra place.
+	arrival_timer.start(randf_range(min_wait, max_wait) / (1.0 + 0.25 * extra_customers()))
 
 
 func _on_arrival_timer_timeout() -> void:
 	var spot: Marker2D = find_free_spot()
-	if customers.size() >= max_customers or spot == null:
+	if customers.size() >= max_customers + extra_customers() or spot == null:
 		wait_for_next_customer()
 		return
 
@@ -187,7 +199,8 @@ func _on_arrival_timer_timeout() -> void:
 
 ## A place in front of the glass where nobody stands, or null.
 func find_free_spot() -> Marker2D:
-	for spot: Marker2D in look_spots.get_children():
+	# The last spots are only for bigger cases.
+	for spot: Marker2D in look_spots.get_children().slice(0, FIRST_LOOK_SPOTS + extra_customers()):
 		var is_free: bool = true
 		for customer: Customer in customers:
 			if customer.target == spot.position:
@@ -275,7 +288,8 @@ func add_to_line(customer: Customer) -> void:
 ## Gives everyone in line their place, one behind the other.
 func update_line() -> void:
 	for place: int in line.size():
-		line[place].target = register_spot.position + Vector2(0, 32 * place)
+		var down: int = mini(place, LINE_TURNS_AFTER)
+		line[place].target = register_spot.position + Vector2(32 * (place - down), 32 * down)
 
 
 func has_customer_waiting() -> bool:

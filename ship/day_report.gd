@@ -11,6 +11,8 @@ var found_too_expensive: int = 0
 ## Left because nobody served them.
 var gave_up: int = 0
 var new_requests: int = 0
+## Money you spent at the market.
+var spent: int = 0
 
 
 func add_sale(item: ItemData, price: int) -> void:

@@ -77,8 +77,8 @@ func can_see(player: Player) -> bool:
 	return sight_ray.get_collider() == player
 
 
-func hit(direction: Vector2) -> void:
-	health -= 1
+func hit(direction: Vector2, power: int) -> void:
+	health -= power
 	if health <= 0:
 		if randf() < drop_chance:
 			dropped_loot.emit(position)

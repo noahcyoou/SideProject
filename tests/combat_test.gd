@@ -126,7 +126,7 @@ func check_loot(player: Player) -> void:
 	enemy.dropped_loot.connect(scene().drop_loot)
 	enemy.health = 1
 	enemy.drop_chance = 1.0
-	enemy.hit(Vector2.RIGHT)
+	enemy.hit(Vector2.RIGHT, 1)
 	await wait(0.2)
 	var pickup: Pickup = find_pickup()
 	check("A defeated enemy can drop a material", pickup != null and pickup.item != null)
@@ -141,7 +141,7 @@ func check_loot(player: Player) -> void:
 	enemy.dropped_loot.connect(scene().drop_loot)
 	enemy.health = 1
 	enemy.drop_chance = 0.0
-	enemy.hit(Vector2.RIGHT)
+	enemy.hit(Vector2.RIGHT, 1)
 	await wait(0.1)
 	check("Sometimes it drops nothing", find_pickup() == null)
 
@@ -150,7 +150,7 @@ func check_loot(player: Player) -> void:
 	scene().drop_loot(Vector2(400, 300))
 	player.position = Vector2(400, 300)
 	await wait(0.2)
-	check("With a full backpack it stays on the ground", find_pickup() != null and GameState.backpack_count() == GameState.BACKPACK_SIZE)
+	check("With a full backpack it stays on the ground", find_pickup() != null and GameState.backpack_count() == GameState.backpack_size())
 	find_pickup().queue_free()
 	GameState.backpack.clear()
 

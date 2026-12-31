@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## The information that stays on screen while you play.
 
+const HEARTS_RIGHT_EDGE: float = 630.0
+
 @export var hint: String = ""
 
 @onready var money_label: Label = $Money
@@ -20,7 +22,7 @@ func refresh() -> void:
 	money_label.text = "Day %d   Level %d   XP %d/%d   Money: %d" % [GameState.day, GameState.level, GameState.xp, GameState.xp_for_next_level(), GameState.money]
 	if GameState.is_rested:
 		money_label.text += "   Rested"
-	var text: String = "Backpack: %d/%d" % [GameState.backpack_count(), GameState.BACKPACK_SIZE]
+	var text: String = "Backpack: %d/%d" % [GameState.backpack_count(), GameState.backpack_size()]
 	if GameState.is_backpack_full():
 		text += "  FULL: return to the ship"
 	if GameState.current_mission != null:
@@ -41,6 +43,9 @@ func show_health(player: Player) -> void:
 	# Health is in half hearts, so each point is half a picture.
 	var half_heart: float = hearts.texture.get_width() / 2.0
 	lost_hearts.size.x = half_heart * GameState.max_health()
+	# Keep them against the right edge, however many you have.
+	lost_hearts.position.x = HEARTS_RIGHT_EDGE - lost_hearts.size.x * lost_hearts.scale.x
+	hearts.position.x = lost_hearts.position.x
 	lost_hearts.show()
 	hearts.size.x = half_heart * player.health
 	hearts.visible = player.health > 0

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://upgrades/upgrade_data.gd" id="1"]
+[ext_resource type="Script" path="res://items/item_data.gd" id="2"]
+[ext_resource type="Resource" path="res://items/scrap_iron.tres" id="3"]
+[ext_resource type="Resource" path="res://items/copper.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "Bigger backpack"
+effect = "Room for materials"
+values = Array[float]([12.0, 16.0, 20.0])
+money = Array[int]([120, 300])
+materials = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4")])
+amounts = Array[int]([5, 8])
+needed_levels = Array[int]([1, 3])

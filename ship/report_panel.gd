@@ -37,6 +37,8 @@ func open(report: DayReport) -> void:
 		compare_label.text = "The same as with normal prices."
 
 	visitors_label.text = "Visitors: %d    Found it too expensive: %d    Waited too long: %d\nNew requests on your board: %d" % [report.visitors, report.found_too_expensive, report.gave_up, report.new_requests]
+	if report.spent > 0:
+		visitors_label.text += "    Spent at the market: %d" % report.spent
 	show()
 	ok_button.grab_focus()
 

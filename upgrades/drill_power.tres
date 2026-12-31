@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://upgrades/upgrade_data.gd" id="1"]
+[ext_resource type="Script" path="res://items/item_data.gd" id="2"]
+[ext_resource type="Resource" path="res://items/scrap_iron.tres" id="3"]
+[ext_resource type="Resource" path="res://items/star_gold.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "Stronger drill"
+effect = "Drill power"
+values = Array[float]([1.0, 2.0, 3.0])
+money = Array[int]([120, 350])
+materials = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4")])
+amounts = Array[int]([4, 4])
+needed_levels = Array[int]([1, 3])

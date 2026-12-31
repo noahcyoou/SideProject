@@ -5,11 +5,17 @@ extends Node
 ## Sent whenever something here changes, so the screen can update itself.
 signal changed
 
-const BACKPACK_SIZE: int = 12
 const MAX_REQUESTS: int = 3
-const BASE_HEARTS: int = 4
 ## A good sleep gives one more heart and 25% more XP on the next mission.
 const RESTED_BONUS: float = 1.25
+
+const DRILL_POWER: UpgradeData = preload("res://upgrades/drill_power.tres")
+const DRILL_SPEED: UpgradeData = preload("res://upgrades/drill_speed.tres")
+const SUIT: UpgradeData = preload("res://upgrades/suit.tres")
+const BOOTS: UpgradeData = preload("res://upgrades/boots.tres")
+const BACKPACK: UpgradeData = preload("res://upgrades/backpack.tres")
+const DISPLAY_CASE: UpgradeData = preload("res://upgrades/display_case.tres")
+const ALL_UPGRADES: Array[UpgradeData] = [DRILL_POWER, DRILL_SPEED, SUIT, BOOTS, BACKPACK, DISPLAY_CASE]
 
 ## "user://" is a folder Godot keeps for each game, outside the project.
 var save_path: String = "user://save.json"
@@ -27,6 +33,8 @@ var storage: Dictionary[ItemData, int] = {}
 ## The prices you chose. Materials without one use their normal price.
 var prices: Dictionary[ItemData, int] = {}
 var requests: Array[CustomerRequest] = []
+## Upgrade -> how many times you bought it. You never lose these.
+var upgrades: Dictionary[UpgradeData, int] = {}
 
 ## You can open the shop, and sleep, once after each mission.
 var can_open_shop: bool = false
@@ -47,8 +55,12 @@ func backpack_count() -> int:
 	return total
 
 
+func backpack_size() -> int:
+	return int(value_of(BACKPACK))
+
+
 func is_backpack_full() -> bool:
-	return backpack_count() >= BACKPACK_SIZE
+	return backpack_count() >= backpack_size()
 
 
 ## Returns false when there is no room left.
@@ -87,6 +99,30 @@ func sell(item: ItemData, price: int) -> bool:
 	if not remove_from_storage(item, 1):
 		return false
 	money += price
+	changed.emit()
+	return true
+
+
+# --- Upgrades ---
+
+func upgrade_level(upgrade: UpgradeData) -> int:
+	return mini(upgrades.get(upgrade, 0), upgrade.max_level())
+
+
+## What an upgrade gives you right now, for example 16 places in the backpack.
+func value_of(upgrade: UpgradeData) -> float:
+	return upgrade.values[upgrade_level(upgrade)]
+
+
+## Pays for the next level. Returns false when something is missing.
+func buy_upgrade(upgrade: UpgradeData) -> bool:
+	var next: int = upgrade_level(upgrade)
+	if next >= upgrade.max_level() or level < upgrade.needed_levels[next] or money < upgrade.money[next]:
+		return false
+	if not remove_from_storage(upgrade.materials[next], upgrade.amounts[next]):
+		return false
+	money -= upgrade.money[next]
+	upgrades[upgrade] = next + 1
 	changed.emit()
 	return true
 
@@ -151,9 +187,9 @@ func fail_mission() -> void:
 	changed.emit()
 
 
-## Health is counted in half hearts, so 4 hearts is 8.
+## Your suit gives the hearts. Health is counted in half hearts, so 4 hearts is 8.
 func max_health() -> int:
-	var hearts: int = BASE_HEARTS
+	var hearts: int = int(value_of(SUIT))
 	if is_rested:
 		hearts += 1
 	return hearts * 2
@@ -231,6 +267,9 @@ func to_data() -> Dictionary:
 			"money": request.money,
 			"xp": request.xp,
 		})
+	var upgrade_levels: Dictionary = {}
+	for upgrade: UpgradeData in upgrades:
+		upgrade_levels[upgrade.resource_path] = upgrades[upgrade]
 	return {
 		"version": 1,
 		"money": money,
@@ -240,6 +279,7 @@ func to_data() -> Dictionary:
 		"storage": items_to_data(storage),
 		"prices": items_to_data(prices),
 		"requests": request_list,
+		"upgrades": upgrade_levels,
 		"can_open_shop": can_open_shop,
 		"can_sleep": can_sleep,
 		"is_rested": is_rested,
@@ -257,6 +297,12 @@ func from_data(data: Dictionary) -> void:
 	can_open_shop = data.get("can_open_shop", false)
 	can_sleep = data.get("can_sleep", false)
 	is_rested = data.get("is_rested", false)
+
+	upgrades.clear()
+	var upgrade_levels: Dictionary = data.get("upgrades", {})
+	for upgrade: UpgradeData in ALL_UPGRADES:
+		if upgrade_levels.has(upgrade.resource_path):
+			upgrades[upgrade] = int(upgrade_levels[upgrade.resource_path])
 
 	requests.clear()
 	for entry: Dictionary in data.get("requests", []):

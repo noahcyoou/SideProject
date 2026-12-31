@@ -1,0 +1,161 @@
+[gd_scene load_steps=18 format=3]
+
+[ext_resource type="Script" path="res://market/market.gd" id="1"]
+[ext_resource type="PackedScene" path="res://shared/interact_zone.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://market/upgrade_panel.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://ship/sky_window.tscn" id="4"]
+[ext_resource type="Texture2D" path="res://customers/alien.png" id="5"]
+[ext_resource type="Script" path="res://upgrades/upgrade_data.gd" id="6"]
+[ext_resource type="Resource" path="res://upgrades/drill_power.tres" id="7"]
+[ext_resource type="Resource" path="res://upgrades/drill_speed.tres" id="8"]
+[ext_resource type="Resource" path="res://upgrades/suit.tres" id="9"]
+[ext_resource type="Resource" path="res://upgrades/boots.tres" id="10"]
+[ext_resource type="Resource" path="res://upgrades/backpack.tres" id="11"]
+[ext_resource type="Resource" path="res://upgrades/display_case.tres" id="12"]
+
+[sub_resource type="RectangleShape2D" id="Wide"]
+size = Vector2(480, 32)
+
+[sub_resource type="RectangleShape2D" id="Tall"]
+size = Vector2(16, 256)
+
+[sub_resource type="RectangleShape2D" id="Stalls"]
+size = Vector2(448, 58)
+
+[node name="Market" type="Node2D"]
+script = ExtResource("1")
+weaponsmith_upgrades = Array[ExtResource("6")]([ExtResource("7"), ExtResource("8")])
+armourer_upgrades = Array[ExtResource("6")]([ExtResource("9"), ExtResource("10")])
+shipyard_upgrades = Array[ExtResource("6")]([ExtResource("11"), ExtResource("12")])
+
+[node name="Walls" type="ColorRect" parent="."]
+offset_left = 80.0
+offset_top = 72.0
+offset_right = 560.0
+offset_bottom = 328.0
+mouse_filter = 2
+color = Color(0.36, 0.3, 0.42, 1)
+
+[node name="Floor" type="ColorRect" parent="."]
+offset_left = 96.0
+offset_top = 104.0
+offset_right = 544.0
+offset_bottom = 312.0
+mouse_filter = 2
+color = Color(0.24, 0.2, 0.28, 1)
+
+[node name="Door" type="ColorRect" parent="."]
+offset_left = 204.0
+offset_top = 312.0
+offset_right = 260.0
+offset_bottom = 328.0
+mouse_filter = 2
+color = Color(0.35, 0.75, 0.75, 1)
+
+[node name="SkyWindow" parent="." instance=ExtResource("4")]
+offset_left = 160.0
+offset_top = 75.0
+offset_right = 480.0
+offset_bottom = 101.0
+
+[node name="Weaponsmith" type="Sprite2D" parent="."]
+modulate = Color(1, 0.6, 0.45, 1)
+position = Vector2(168, 130)
+texture = ExtResource("5")
+
+[node name="WeaponsmithCounter" type="ColorRect" parent="."]
+offset_left = 112.0
+offset_top = 146.0
+offset_right = 224.0
+offset_bottom = 162.0
+mouse_filter = 2
+color = Color(0.6, 0.3, 0.25, 1)
+
+[node name="Armourer" type="Sprite2D" parent="."]
+modulate = Color(0.6, 0.75, 1, 1)
+position = Vector2(320, 130)
+texture = ExtResource("5")
+
+[node name="ArmourerCounter" type="ColorRect" parent="."]
+offset_left = 264.0
+offset_top = 146.0
+offset_right = 376.0
+offset_bottom = 162.0
+mouse_filter = 2
+color = Color(0.3, 0.4, 0.6, 1)
+
+[node name="Shipyard" type="Sprite2D" parent="."]
+modulate = Color(1, 0.9, 0.5, 1)
+position = Vector2(472, 130)
+texture = ExtResource("5")
+
+[node name="ShipyardCounter" type="ColorRect" parent="."]
+offset_left = 416.0
+offset_top = 146.0
+offset_right = 528.0
+offset_bottom = 162.0
+mouse_filter = 2
+color = Color(0.55, 0.5, 0.25, 1)
+
+[node name="Body" type="StaticBody2D" parent="."]
+
+[node name="Top" type="CollisionShape2D" parent="Body"]
+position = Vector2(320, 88)
+shape = SubResource("Wide")
+
+[node name="Bottom" type="CollisionShape2D" parent="Body"]
+position = Vector2(320, 328)
+shape = SubResource("Wide")
+
+[node name="Left" type="CollisionShape2D" parent="Body"]
+position = Vector2(88, 200)
+shape = SubResource("Tall")
+
+[node name="Right" type="CollisionShape2D" parent="Body"]
+position = Vector2(552, 200)
+shape = SubResource("Tall")
+
+[node name="Stalls" type="CollisionShape2D" parent="Body"]
+position = Vector2(320, 133)
+shape = SubResource("Stalls")
+
+[node name="WeaponsmithZone" parent="." instance=ExtResource("2")]
+position = Vector2(168, 206)
+prompt = "E: Weaponsmith"
+
+[node name="ArmourerZone" parent="." instance=ExtResource("2")]
+position = Vector2(320, 206)
+prompt = "E: Armourer"
+
+[node name="ShipyardZone" parent="." instance=ExtResource("2")]
+position = Vector2(472, 206)
+prompt = "E: Shipyard"
+
+[node name="ExitZone" parent="." instance=ExtResource("2")]
+position = Vector2(232, 290)
+prompt = "E: Back to your ship"
+
+[node name="Entrance" type="Marker2D" parent="."]
+position = Vector2(232, 232)
+
+[node name="RegisterLabel" type="Label" parent="."]
+offset_left = 320.0
+offset_top = 281.0
+offset_right = 536.0
+offset_bottom = 299.0
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 2
+
+[node name="Sign" type="Label" parent="."]
+offset_left = 80.0
+offset_top = 50.0
+offset_right = 560.0
+offset_bottom = 70.0
+theme_override_font_sizes/font_size = 12
+text = "THE MARKET    It closes with the sun."
+horizontal_alignment = 1
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(320, 180)
+
+[node name="UpgradePanel" parent="." instance=ExtResource("3")]

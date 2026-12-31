@@ -35,7 +35,7 @@ Done when: earnings and XP unlock a new weapon or upgrade.
 - [x] C. Bulletin board and customer requests
 - [x] D. XP, levels and sleeping
 - [ ] E. Crafting recipes
-- [ ] F. Upgrade shops: weaponsmith, armourer, shipyard (buying shares the same 3-minute shop hours as selling)
+- [x] F. Market with three upgrade shops: weaponsmith, armourer, shipyard (open during the same 3 minutes as your shop)
 - [ ] G. You: design species and items, draw the shops, set up recipes
 
 ## Phase 3: Combat and dungeons

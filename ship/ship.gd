@@ -1,18 +1,22 @@
 extends Node2D
-## Your ship: read the board, sell what you found, and sleep.
+## Your ship: read the board, sell what you found, visit the market, and sleep.
 
 @onready var player: Player = $Player
 @onready var board_zone: InteractZone = $BoardZone
 @onready var shop_zone: InteractZone = $ShopZone
 @onready var case_zone: InteractZone = $CaseZone
 @onready var bed_zone: InteractZone = $BedZone
+@onready var market_zone: InteractZone = $MarketZone
 @onready var shop: Shop = $Shop
+@onready var market: Market = $Market
 @onready var stock_panel: CanvasLayer = $StockPanel
 @onready var board_panel: CanvasLayer = $BoardPanel
 @onready var report_panel: CanvasLayer = $ReportPanel
 @onready var message: Label = $Message
 @onready var camera: Camera2D = $Camera
 @onready var night: ColorRect = $Night/Dark
+
+var is_in_market: bool = false
 
 
 func _ready() -> void:
@@ -22,6 +26,10 @@ func _ready() -> void:
 	shop_zone.used.connect(_on_shop_used)
 	case_zone.used.connect(_on_case_used)
 	bed_zone.used.connect(_on_bed_used)
+	market_zone.used.connect(enter_market)
+	market.setup(shop)
+	market.left.connect(leave_market)
+	shop.hours_ended.connect(_on_hours_ended)
 	shop.message.connect(show_message)
 	shop.closed.connect(_on_shop_closed)
 	report_panel.closed.connect(set_ship_active.bind(true))
@@ -77,6 +85,35 @@ func _on_case_used() -> void:
 	stock_panel.open(shop)
 
 
+# --- The market ---
+
+func enter_market() -> void:
+	if not shop.is_open or shop.hours_timer.is_stopped():
+		message.text = "The market has the same hours as your shop."
+		if GameState.can_open_shop:
+			message.text += " Open yours first."
+		return
+	is_in_market = true
+	set_ship_active(false)
+	player.position = market.position + market.entrance.position
+	market.camera.make_current()
+	market.set_active(true)
+
+
+func leave_market() -> void:
+	is_in_market = false
+	market.close_shop()
+	market.set_active(false)
+	player.position = market_zone.position + Vector2(0, -32)
+	camera.make_current()
+	set_ship_active(true)
+
+
+func _on_hours_ended() -> void:
+	if is_in_market:
+		leave_market()
+
+
 func _on_shop_closed(report: DayReport) -> void:
 	GameState.save_game()
 	# The day can end while you are changing prices.
@@ -114,3 +151,4 @@ func set_ship_active(active: bool) -> void:
 	shop_zone.set_process_unhandled_input(active)
 	case_zone.set_process_unhandled_input(active)
 	bed_zone.set_process_unhandled_input(active)
+	market_zone.set_process_unhandled_input(active)
