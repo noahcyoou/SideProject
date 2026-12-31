@@ -8,15 +8,16 @@
 [resource]
 script = ExtResource("1")
 title = "Golden vein"
-description = "A rich mine full of star gold, and full of brutes."
+description = "Ten caves full of star gold, and full of brutes."
 required_level = 4
 goal = 12
 xp = 90
-mine_size = Vector2i(50, 56)
-ore_chance = 0.19
+rooms = 10
+enemies_per_room = Vector2i(3, 5)
+ore_per_room = Vector2i(3, 5)
 start_depth = 0.6
 enemies = Dictionary[PackedScene, int]({
-ExtResource("2"): 5,
-ExtResource("3"): 5,
-ExtResource("4"): 5
+ExtResource("2"): 1,
+ExtResource("3"): 1,
+ExtResource("4"): 1
 })

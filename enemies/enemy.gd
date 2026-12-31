@@ -22,17 +22,26 @@ const TIRED_COLOR: Color = Color(0.6, 0.65, 0.8)
 @export var wander_speed: float = 20.0
 @export var chase_speed: float = 50.0
 ## How far it can see, in pixels. One tile is 16.
-@export var sight: float = 150.0
+@export var sight: float = 260.0
 ## How hard your drill pushes it back.
 @export var push: float = 30.0
 
+## The part of the mine it never leaves. An empty rectangle means anywhere.
+var home: Rect2 = Rect2()
 var wander_direction: Vector2 = Vector2.ZERO
 var time_until_turn: float = 0.0
 ## The push it gets when you hit it. It fades quickly.
 var knockback: Vector2 = Vector2.ZERO
+var full_health: float = 0.0
+var start_position: Vector2 = Vector2.ZERO
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var sight_ray: RayCast2D = $SightRay
+
+
+func _ready() -> void:
+	full_health = health
+	start_position = position
 
 
 func _physics_process(delta: float) -> void:
@@ -43,6 +52,17 @@ func _physics_process(delta: float) -> void:
 	velocity += knockback
 	knockback = knockback.move_toward(Vector2.ZERO, 500.0 * delta)
 	move_and_slide()
+	if home.has_area():
+		position = position.clamp(home.position, home.end)
+
+
+## You left: it goes back to its place and gets its health back.
+func recover() -> void:
+	health = full_health
+	position = start_position
+	velocity = Vector2.ZERO
+	knockback = Vector2.ZERO
+	sprite.modulate = Color.WHITE
 
 
 ## Decides what to do. Every enemy replaces this function with its own.

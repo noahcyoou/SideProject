@@ -59,26 +59,28 @@ func check_mining() -> void:
 	var player: Player = scene().get_node("Player")
 
 	# Enemies have their own test, so remove them here.
-	for enemy: Node in scene().get_node("Enemies").get_children():
-		enemy.queue_free()
+	for node: Node in scene().get_node("Enemies").get_children() + scene().get_node("Traps").get_children():
+		node.queue_free()
 
 	# Dig down like a real player: hold the down key and the mine key.
 	var start_y: float = player.position.y
+	for y: int in range(14, 18):
+		scene().add_rock(Vector2i(20, y), null, true)
 	send_key(KEY_SPACE, true)
-	await hold(KEY_S, 8.0)
+	await hold(KEY_S, 3.0)
 	send_key(KEY_SPACE, false)
-	check("You can dig your way down", player.position.y > start_y + 160.0)
+	check("You can dig your way down", player.position.y > start_y + 90.0)
 	await shot("digging")
 	GameState.backpack.clear()
 
 	var with_ore: Array[Rock] = []
 	var edge: Rock = null
 	for rock: Rock in scene().get_node("Rocks").get_children():
-		if not rock.breakable and rock.position.x > 100.0 and edge == null:
+		if rock.position == Vector2(88, 8): # In the top wall of the first cave.
 			edge = rock
-		elif rock.item != null and rock.position.y > 100.0:
+		elif rock.item != null:
 			with_ore.append(rock)
-	check("The mine has enough ore", with_ore.size() > GameState.backpack_size())
+	check("The mine has enough ore", with_ore.size() >= 12)
 
 	var item: ItemData = with_ore[0].item
 	await mine_rock(player, with_ore[0])

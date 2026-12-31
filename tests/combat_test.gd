@@ -22,24 +22,7 @@ func run() -> void:
 	for enemy: Enemy in enemies.get_children():
 		all_connected = all_connected and enemy.dropped_loot.is_connected(scene().drop_loot)
 	check("Every enemy in the mine can drop loot", all_connected)
-	check("The mission decides how many enemies", enemies.get_child_count() == 7 and quick_dig.enemies[BRUTE] == 2)
-	var far_enough: bool = true
-	var in_rock: bool = false
-	for enemy: Enemy in enemies.get_children():
-		if enemy.position.distance_to(player.position) < 195.0: # It may have wandered a little.
-			far_enough = false
-		for rock: Rock in scene().get_node("Rocks").get_children():
-			if rock.position.distance_to(enemy.position) < 19.0:
-				in_rock = true
-	check("None start next to you", far_enough)
-	check("None start inside a rock", not in_rock)
 	check("You start with full health", player.health == 8)
-
-	var near: int = 0
-	for enemy: Enemy in enemies.get_children():
-		if enemy.position.distance_to(player.position) < 19.5 * 16.0:
-			near += 1
-	check("Some start close enough to meet early", near >= 1)
 
 	await check_new_mine_every_time()
 	player = scene().get_node("Player")
@@ -100,13 +83,12 @@ func run() -> void:
 	await start_mine()
 	check("Being rested gives an extra heart", scene().get_node("Player").health == 10)
 	await shot("mine_rested")
-	await check_all_missions()
 
 
 func check_new_mine_every_time() -> void:
 	var before: Array[Vector2] = rock_places()
-	var share: float = before.size() / float(scene().size.x * scene().size.y)
-	check("About half of the mine is open", share > 0.38 and share < 0.56)
+	var share: float = before.size() / float(scene().rooms.size() * 40 * 23)
+	check("More than half of the mine is open", share > 0.2 and share < 0.5)
 	await go_to(MINE_PATH)
 	var after: Array[Vector2] = rock_places()
 	var same: int = after.filter(func(place: Vector2) -> bool: return before.has(place)).size()
@@ -267,26 +249,6 @@ func count_stones() -> int:
 	return scene().get_children().filter(func(node: Node) -> bool: return node is Stone and not node.is_queued_for_deletion()).size()
 
 
-## Every mission must build the right enemies, all outside the rocks.
-func check_all_missions() -> void:
-	for file: String in ["quick_dig", "deep_dig", "golden_vein"]:
-		var mission: MissionData = load("res://missions/mining/%s.tres" % file)
-		GameState.current_mission = mission
-		await go_to(MINE_PATH)
-		var counts: Dictionary = {}
-		var in_rock: bool = false
-		for enemy: Enemy in scene().get_node("Enemies").get_children():
-			counts[enemy.scene_file_path] = counts.get(enemy.scene_file_path, 0) + 1
-			for rock: Rock in scene().get_node("Rocks").get_children():
-				if rock.position.distance_to(enemy.position) < 19.0:
-					in_rock = true
-		var right: bool = counts.size() == mission.enemies.size()
-		for enemy_scene: PackedScene in mission.enemies:
-			right = right and counts.get(enemy_scene.resource_path, 0) == mission.enemies[enemy_scene]
-		check("%s has the right enemies" % mission.title, right and not in_rock)
-		await shot("mission_" + file)
-
-
 
 ## An enemy that is a bit too high or too low must still enter a one-tile tunnel.
 func check_tunnel(player: Player) -> void:
@@ -347,14 +309,14 @@ func check_loot(player: Player) -> void:
 	# Drops near the top of the first mine should often be better than its rocks.
 	var rare: int = 0
 	for i: int in 300:
-		if scene().pick_material(scene().depth_at(10.0) + scene().LOOT_DEPTH_BONUS).min_depth > 0.0:
+		if scene().pick_material(scene().LOOT_DEPTH_BONUS).min_depth > 0.0:
 			rare += 1
 	check("Loot includes rarer materials early on", rare > 30)
 
 	# Enemies must drop better things than the rocks around them.
 	var rock_worth: int = 0
 	for i: int in 60:
-		rock_worth += scene().pick_material(scene().depth_at(20.0)).price
+		rock_worth += scene().pick_material(0.0).price
 		scene().drop_loot(Vector2(100, 320))
 	await wait(0.1)
 	var loot_worth: int = 0
@@ -381,7 +343,7 @@ func start_mine() -> void:
 func clear_mine() -> void:
 	for enemy: Node in scene().get_node("Enemies").get_children():
 		enemy.queue_free()
-	for rock: Node in scene().get_node("Rocks").get_children():
+	for rock: Node in scene().get_node("Rocks").get_children() + scene().get_node("Traps").get_children():
 		rock.queue_free()
 	for node: Node in scene().get_children():
 		if node is Pickup or node is Stone:

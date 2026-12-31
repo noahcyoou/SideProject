@@ -45,6 +45,11 @@ func think(player: Player, delta: float) -> void:
 		velocity = Vector2.ZERO
 
 
+func recover() -> void:
+	super()
+	time_until_throw = 1.0
+
+
 func throw_stones(direction: Vector2) -> void:
 	for i: int in stones:
 		# With three rocks: one to the left, one straight at you, one to the right.

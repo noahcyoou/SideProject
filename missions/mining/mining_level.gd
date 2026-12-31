@@ -1,42 +1,54 @@
 extends Node2D
-## Builds a different mine every time.
+## Builds a different mine every time: connected caves, one screen each.
+## You go from cave to cave. The enemies of a cave wake up when you enter it.
 
 const ROCK_SCENE: PackedScene = preload("res://missions/mining/rock.tscn")
 const LEAPER_SCENE: PackedScene = preload("res://enemies/leaper.tscn")
 const STONE_SCENE: PackedScene = preload("res://enemies/stone.tscn")
 const PICKUP_SCENE: PackedScene = preload("res://items/pickup.tscn")
+const CHEST_SCENE: PackedScene = preload("res://missions/mining/chest.tscn")
+const SPIKES_SCENE: PackedScene = preload("res://missions/mining/spikes.tscn")
 const DEATH_SCENE: PackedScene = preload("res://missions/death_screen.tscn")
 const TILE: int = 16
-## Enemies drop what you would find this much deeper, so fighting pays better than digging.
+## Enemies and chests give what you would find this much deeper, so danger pays better than digging.
 const LOOT_DEPTH_BONUS: float = 0.5
-## Enemies start at least this many tiles away from you, so none sees you right away.
-const SAFE_TILES: float = 13.0
-## One enemy out of three starts closer than this, so you meet some early.
-const NEAR_TILES: float = 19.0
+## Enemies start at least this many tiles away from the openings.
+const SAFE_TILES: float = 8.0
 ## Two enemies never start closer to each other than this.
-const APART_TILES: float = 7.0
-## Rocks near the ship hold few materials. From this many tiles, they hold the normal amount.
-const RICH_TILES: float = 18.0
+const APART_TILES: float = 5.0
+## You get a moment to look around before the enemies wake up.
+const WAKE_SECONDS: float = 0.6
+const CAMERA_SECONDS: float = 0.35
+## Half hearts you get back for clearing a cave. It rewards going deeper.
+const HEAL_PER_ROOM: int = 2
+const CHEST_CHANCE: float = 0.45
+## Loot is the most valuable of this many random picks. More picks means better loot.
+const ENEMY_PICKS: int = 2
+const CHEST_PICKS: int = 5
+const SPIKES_CHANCE: float = 0.6
 
-## The mine's size, in tiles.
-@export var size: Vector2i = Vector2i(44, 56)
-## How much of the mine is rock. The rest is open caves.
-@export_range(0.0, 1.0) var rock_amount: float = 0.48
-## The chance that a rock holds a material. 0.2 means 1 rock in 5.
-@export_range(0.0, 1.0) var ore_chance: float = 0.15
+## How many caves.
+@export var room_count: int = 6
+## How many enemies: in the caves next to the ship, and in the deepest ones.
+@export var enemies_per_room: Vector2i = Vector2i(1, 3)
+## The fewest and the most rocks with a material in one cave.
+@export var ore_per_room: Vector2i = Vector2i(2, 4)
 ## The materials that can appear. Add your own .tres files here.
 @export var materials: Array[ItemData] = []
-## How deep the top of the mine already is.
+## How deep the first cave already is.
 @export_range(0.0, 1.0) var start_depth: float = 0.0
-## Enemy scene -> how many.
-@export var enemy_list: Dictionary[PackedScene, int] = {LEAPER_SCENE: 3}
+## Enemy scene -> how common it is.
+@export var enemy_list: Dictionary[PackedScene, int] = {LEAPER_SCENE: 1}
 
-## The tiles without rock, where enemies can appear.
-var empty_tiles: Array[Vector2i] = []
+var rooms: Array[MineRoom] = []
+var current_room: MineRoom = null
+var camera_tween: Tween = null
 
 @onready var rocks: Node2D = $Rocks
 @onready var enemies: Node2D = $Enemies
+@onready var traps: Node2D = $Traps
 @onready var hud: CanvasLayer = $Hud
+@onready var map: MineMap = $Hud/Map
 @onready var player: Player = $Player
 @onready var exit_zone: InteractZone = $ExitZone
 @onready var floor_rect: ColorRect = $Floor
@@ -46,104 +58,186 @@ func _ready() -> void:
 	# The mission from the board decides what the mine is like.
 	var mission: MissionData = GameState.current_mission
 	if mission != null:
-		size = mission.mine_size
-		rock_amount = mission.rock_amount
-		ore_chance = mission.ore_chance
+		room_count = mission.rooms
+		enemies_per_room = mission.enemies_per_room
+		ore_per_room = mission.ore_per_room
 		start_depth = mission.start_depth
 		enemy_list = mission.enemies
 
-	var start: Vector2i = Vector2i(size.x / 2, 3)
-	build(start)
-	add_enemies(start + Vector2i(0, 2))
+	rooms = MineRoom.make_map(room_count, start_depth)
+	var whole: Rect2 = rooms[0].area()
+	for room: MineRoom in rooms:
+		build_room(room)
+		whole = whole.merge(room.area())
+	floor_rect.position = whole.position
+	floor_rect.size = whole.size
 
-	exit_zone.position = tile_center(start)
-	player.position = tile_center(start + Vector2i(0, 2))
-	floor_rect.size = Vector2(size * TILE)
-
-	var camera: Camera2D = player.get_node("Camera2D")
-	camera.limit_left = 0
-	camera.limit_top = 0
-	camera.limit_right = size.x * TILE
-	camera.limit_bottom = size.y * TILE
-
+	exit_zone.position = tile_center(Vector2i(20, 9))
+	player.position = tile_center(Vector2i(20, 12))
 	exit_zone.used.connect(_on_exit_used)
 	player.died.connect(_on_player_died)
 	hud.follow_health(player)
+	enter_room(rooms[0], true)
 
 
-func build(start: Vector2i) -> void:
-	# Noise gives smooth random values, so rocks form blobs and caves
-	# instead of being sprinkled everywhere.
+func _physics_process(_delta: float) -> void:
+	var room: MineRoom = room_at(player.position)
+	if room != null and room != current_room:
+		enter_room(room)
+	if not current_room.is_cleared and current_room.enemies.is_empty():
+		clear_room(current_room)
+
+
+## Returns the cave at this place, or null outside of the mine.
+func room_at(where: Vector2) -> MineRoom:
+	var cell: Vector2i = Vector2i((where / Vector2(MineRoom.TILES * TILE)).floor())
+	for room: MineRoom in rooms:
+		if room.cell == cell:
+			return room
+	return null
+
+
+## You beat every enemy of this cave: you get some health back, and the chest opens.
+func clear_room(room: MineRoom) -> void:
+	room.is_cleared = true
+	if room.steps == 0:
+		return # Nobody lives where you land.
+	player.heal(HEAL_PER_ROOM)
+	if room.chest != null:
+		room.chest.unlock()
+
+
+# --- Building ---
+
+func build_room(room: MineRoom) -> void:
+	# Noise gives smooth random values. A new random number each time,
+	# so no two caves are the same.
 	var noise: FastNoiseLite = FastNoiseLite.new()
-	# A new random number each time, so no two mines are the same.
 	noise.seed = randi()
-	noise.frequency = 0.08
-	var limit: float = rock_limit(noise)
+	noise.frequency = 0.12
+	var shape: int = randi() % MineRoom.SHAPES
 
-	for y: int in size.y:
-		for x: int in size.x:
+	var solid: Array[Vector2i] = []
+	var empty: Array[Vector2i] = []
+	for y: int in MineRoom.TILES.y:
+		for x: int in MineRoom.TILES.x:
 			var tile: Vector2i = Vector2i(x, y)
-			var is_edge: bool = x == 0 or y == 0 or x == size.x - 1 or y == size.y - 1
-			if is_edge:
-				add_rock(tile, null, false)
-			elif tile.distance_to(start) < 4.0:
-				continue # Keep the landing area empty.
-			elif noise.get_noise_2d(x, y) > limit:
-				var item: ItemData = null
-				var richness: float = clampf(tile.distance_to(start) / RICH_TILES, 0.0, 1.0)
-				# Multiplying it by itself keeps it low for longer.
-				if randf() < ore_chance * richness * richness:
-					item = pick_material(depth_at(y))
-				add_rock(tile, item, true)
+			var to_edge: int = mini(mini(x, MineRoom.TILES.x - 1 - x), mini(y, MineRoom.TILES.y - 1 - y))
+			if near_door(room, tile, 3.5):
+				if to_edge > 0 or is_opening(room, tile):
+					empty.append(tile)
+				else:
+					add_rock(room.first_tile() + tile, null, false)
+			elif to_edge == 0:
+				add_rock(room.first_tile() + tile, null, false)
+			elif tile.distance_to(Vector2i(20, 11)) < (6.0 if room.steps == 0 else 3.0):
+				empty.append(tile) # The landing pad or the chest goes here.
+			elif to_edge < 2.0 + 5.0 * noise.get_noise_2d(x * 1.5, y * 1.5):
+				solid.append(tile) # The rough walls of the cave.
+			elif room.steps > 0 and MineRoom.has_obstacle(shape, x, y, noise.get_noise_2d(x, y)):
+				solid.append(tile)
 			else:
-				empty_tiles.append(tile)
+				empty.append(tile)
+
+	add_ore_and_rocks(room, solid, empty)
+	if room.steps == 0:
+		return
+	add_room_enemies(room, empty)
+	if randf() < SPIKES_CHANCE:
+		add_spikes(room, empty)
+	if room.is_last or randf() < CHEST_CHANCE:
+		room.chest = CHEST_SCENE.instantiate()
+		room.chest.amount = 5 if room.is_last else 3
+		room.chest.position = tile_center(room.first_tile() + Vector2i(20, 11))
+		room.chest.used.connect(open_chest.bind(room.chest))
+		add_child(room.chest)
 
 
-## Finds the noise value that turns the right part of the mine into rock.
-## Without this, some mines would be almost full and others almost empty.
-func rock_limit(noise: FastNoiseLite) -> float:
-	var values: Array[float] = []
-	for y: int in size.y:
-		for x: int in size.x:
-			values.append(noise.get_noise_2d(x, y))
-	values.sort()
-	return values[int((values.size() - 1) * (1.0 - rock_amount))]
+func near_door(room: MineRoom, tile: Vector2i, reach: float) -> bool:
+	for side: Vector2i in room.doors:
+		if tile.distance_to(MineRoom.door_tile(side)) < reach:
+			return true
+	return false
+
+
+## True for the three tiles of the wall that are left open.
+func is_opening(room: MineRoom, tile: Vector2i) -> bool:
+	for side: Vector2i in room.doors:
+		var door: Vector2i = MineRoom.door_tile(side)
+		if (side.x != 0 and tile.x == door.x and absi(tile.y - door.y) <= 1) or (side.y != 0 and tile.y == door.y and absi(tile.x - door.x) <= 1):
+			return true
+	return false
+
+
+func add_ore_and_rocks(room: MineRoom, solid: Array[Vector2i], empty: Array[Vector2i]) -> void:
+	solid.shuffle()
+	var ore_left: int = randi_range(ore_per_room.x, ore_per_room.y)
+	for tile: Vector2i in solid:
+		var item: ItemData = null
+		# Only where you can see it: next to an empty tile.
+		if ore_left > 0 and [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].any(func(side: Vector2i) -> bool: return empty.has(tile + side)):
+			item = pick_material(room.depth)
+			ore_left -= 1
+		add_rock(room.first_tile() + tile, item, true)
+
+
+func add_room_enemies(room: MineRoom, empty: Array[Vector2i]) -> void:
+	# Few enemies close to the ship, and more and more as you go deeper.
+	var amount: float = lerpf(enemies_per_room.x, enemies_per_room.y, room.progress)
+	var left: int = clampi(roundi(amount + randf_range(-0.5, 0.5)), enemies_per_room.x, enemies_per_room.y)
+	if room.is_last:
+		left += 1
+	var used: Array[Vector2i] = []
+	empty.shuffle()
+	for tile: Vector2i in empty:
+		if left == 0:
+			return
+		if near_door(room, tile, SAFE_TILES) or not has_space(empty, tile):
+			continue
+		if used.any(func(other: Vector2i) -> bool: return other.distance_to(tile) < APART_TILES):
+			continue
+		used.append(tile)
+		left -= 1
+		var enemy: Enemy = add_enemy(pick_enemy(), tile_center(room.first_tile() + tile))
+		enemy.home = room.area().grow(-TILE)
+		# It sleeps until you come in.
+		enemy.process_mode = Node.PROCESS_MODE_DISABLED
+		room.enemies.append(enemy)
+		enemy.tree_exiting.connect(func() -> void: room.enemies.erase(enemy))
 
 
 ## True when the eight tiles around it are empty too. Big enemies need the room.
-func has_room(tile: Vector2i) -> bool:
+func has_space(empty: Array[Vector2i], tile: Vector2i) -> bool:
 	for y: int in [-1, 0, 1]:
 		for x: int in [-1, 0, 1]:
-			if not empty_tiles.has(tile + Vector2i(x, y)):
+			if not empty.has(tile + Vector2i(x, y)):
 				return false
 	return true
 
 
-func add_enemies(player_tile: Vector2i) -> void:
-	# One entry per enemy, in a random order, so you never know what comes first.
-	var waiting: Array[PackedScene] = []
-	for enemy_scene: PackedScene in enemy_list:
-		for i: int in enemy_list[enemy_scene]:
-			waiting.append(enemy_scene)
-	waiting.shuffle()
-	var near_left: int = ceili(waiting.size() / 3.0)
+func add_spikes(room: MineRoom, empty: Array[Vector2i]) -> void:
+	for patch: int in randi_range(2, 4):
+		var corner: Vector2i = empty.pick_random()
+		var time: float = randf() * 2.0
+		for tile: Vector2i in [corner, corner + Vector2i(1, 0), corner + Vector2i(0, 1), corner + Vector2i(1, 1)]:
+			# Never in front of an opening, or under the chest.
+			if empty.has(tile) and not near_door(room, tile, 5.0) and tile.distance_to(Vector2i(20, 11)) > 3.0:
+				var spikes: Spikes = SPIKES_SCENE.instantiate()
+				spikes.position = tile_center(room.first_tile() + tile)
+				spikes.time = time
+				traps.add_child(spikes)
 
-	empty_tiles.shuffle()
-	var used: Array[Vector2i] = []
-	# First the ones close to you, then the ones far away.
-	for near: bool in [true, false]:
-		for tile: Vector2i in empty_tiles:
-			if waiting.is_empty() or (near and near_left == 0):
-				break
-			var distance: float = tile.distance_to(player_tile)
-			if distance < SAFE_TILES or (distance < NEAR_TILES) != near or not has_room(tile):
-				continue
-			# Spread them out, so you don't meet them all at once.
-			if used.any(func(other: Vector2i) -> bool: return other.distance_to(tile) < APART_TILES):
-				continue
-			used.append(tile)
-			add_enemy(waiting.pop_back(), tile_center(tile))
-			near_left -= 1
+
+func pick_enemy() -> PackedScene:
+	var total: int = 0
+	for amount: int in enemy_list.values():
+		total += amount
+	var roll: int = randi() % total
+	for enemy_scene: PackedScene in enemy_list:
+		roll -= enemy_list[enemy_scene]
+		if roll < 0:
+			return enemy_scene
+	return null
 
 
 func add_enemy(enemy_scene: PackedScene, where: Vector2) -> Enemy:
@@ -173,12 +267,73 @@ func add_rock(tile: Vector2i, item: ItemData, breakable: bool) -> void:
 	rocks.add_child(rock)
 
 
-func drop_loot(where: Vector2) -> void:
-	var depth: float = minf(depth_at(where.y / TILE) + LOOT_DEPTH_BONUS, 1.0)
-	# Pick two and keep the most valuable, so beating an enemy is worth the danger.
-	var first: ItemData = pick_material(depth)
-	var second: ItemData = pick_material(depth)
-	drop_item(first if first.price > second.price else second, where)
+# --- Going from cave to cave ---
+
+func enter_room(room: MineRoom, at_once: bool = false) -> void:
+	if current_room != null:
+		leave_room(current_room)
+	current_room = room
+	room.visited = true
+	map.show_rooms(rooms, room)
+	move_camera(room.area(), 0.0 if at_once else CAMERA_SECONDS)
+
+	await get_tree().create_timer(WAKE_SECONDS).timeout
+	# You may have left already.
+	if current_room == room:
+		for enemy: Enemy in room.enemies:
+			enemy.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+## Running away works, but the enemies get their health back.
+func leave_room(room: MineRoom) -> void:
+	for enemy: Enemy in room.enemies:
+		enemy.recover()
+		enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	for node: Node in get_children():
+		if node is Stone:
+			node.queue_free()
+
+
+## The camera stays inside the cave you are in.
+func move_camera(area: Rect2, seconds: float) -> void:
+	var camera: Camera2D = player.get_node("Camera2D")
+	if camera_tween != null:
+		camera_tween.kill()
+	if seconds == 0.0:
+		camera.limit_left = int(area.position.x)
+		camera.limit_top = int(area.position.y)
+		camera.limit_right = int(area.end.x)
+		camera.limit_bottom = int(area.end.y)
+		return
+	camera_tween = create_tween().set_parallel()
+	camera_tween.tween_property(camera, "limit_left", int(area.position.x), seconds)
+	camera_tween.tween_property(camera, "limit_top", int(area.position.y), seconds)
+	camera_tween.tween_property(camera, "limit_right", int(area.end.x), seconds)
+	camera_tween.tween_property(camera, "limit_bottom", int(area.end.y), seconds)
+
+
+# --- Loot ---
+
+func open_chest(chest: Chest) -> void:
+	if chest.is_locked or chest.is_empty:
+		return
+	chest.take_out()
+	map.queue_redraw()
+	# The materials land in a half circle in front of it.
+	for i: int in chest.amount:
+		var angle: float = PI * (i + 0.5) / chest.amount
+		drop_loot(chest.position + Vector2.from_angle(angle) * 26.0, CHEST_PICKS)
+
+
+func drop_loot(where: Vector2, picks: int = ENEMY_PICKS) -> void:
+	var room: MineRoom = room_at(where)
+	var depth: float = minf((room.depth if room != null else start_depth) + LOOT_DEPTH_BONUS, 1.0)
+	var best: ItemData = pick_material(depth)
+	for i: int in picks - 1:
+		var other: ItemData = pick_material(depth)
+		if other.price > best.price:
+			best = other
+	drop_item(best, where)
 
 
 ## Puts a material on the ground.
@@ -188,11 +343,6 @@ func drop_item(item: ItemData, where: Vector2) -> void:
 	pickup.position = where
 	# Wait for the end of the frame: new areas can't be added in the middle of a collision.
 	add_child.call_deferred(pickup)
-
-
-## How deep a row of tiles is: 0 is the surface, 1 is the deepest.
-func depth_at(row: float) -> float:
-	return lerpf(start_depth, 1.0, row / size.y)
 
 
 ## Picks a random material that exists at this depth.
@@ -216,6 +366,8 @@ func tile_center(tile: Vector2i) -> Vector2:
 	return Vector2(tile * TILE) + Vector2(TILE, TILE) / 2.0
 
 
+# --- The end of the trip ---
+
 func _on_exit_used() -> void:
 	GameState.finish_mission()
 	get_tree().change_scene_to_file("res://ship/ship.tscn")
@@ -226,10 +378,14 @@ func _on_player_died() -> void:
 	var lost: Dictionary[ItemData, int] = GameState.backpack.duplicate()
 	GameState.fail_mission()
 	# The mine stands still while you watch the death scene.
+	set_physics_process(false)
 	player.set_physics_process(false)
 	exit_zone.set_process_unhandled_input(false)
 	enemies.process_mode = Node.PROCESS_MODE_DISABLED
+	traps.process_mode = Node.PROCESS_MODE_DISABLED
 	hud.hide()
+	if camera_tween != null:
+		camera_tween.kill()
 
 	var death_screen: DeathScreen = DEATH_SCENE.instantiate()
 	add_child(death_screen)

@@ -14,12 +14,13 @@ extends Resource
 @export_file("*.tscn") var scene: String = "res://missions/mining/mining_level.tscn"
 
 @export_group("Mine")
-@export var mine_size: Vector2i = Vector2i(44, 56)
-## How much of the mine is rock. The rest is open caves.
-@export_range(0.0, 1.0) var rock_amount: float = 0.48
-## The chance that a rock holds a material. Lower means longer trips.
-@export_range(0.0, 1.0) var ore_chance: float = 0.15
-## Which enemies live there: enemy scene -> how many.
+## How many caves it has.
+@export var rooms: int = 6
+## How many enemies: in the caves next to the ship, and in the deepest ones.
+@export var enemies_per_room: Vector2i = Vector2i(1, 3)
+## The fewest and the most rocks with a material in one cave.
+@export var ore_per_room: Vector2i = Vector2i(2, 4)
+## Which enemies live there: enemy scene -> how common it is.
 @export var enemies: Dictionary[PackedScene, int] = {}
-## How deep the top of the mine already is. Deeper means rarer materials.
+## How deep the first cave already is. Deeper means rarer materials.
 @export_range(0.0, 1.0) var start_depth: float = 0.0

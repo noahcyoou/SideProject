@@ -8,15 +8,16 @@
 [resource]
 script = ExtResource("1")
 title = "Deep dig"
-description = "A long way down, with cryo crystals near the top."
+description = "Eight caves, with cryo crystals from the start."
 required_level = 2
 goal = 12
 xp = 50
-mine_size = Vector2i(44, 64)
-ore_chance = 0.15
+rooms = 8
+enemies_per_room = Vector2i(2, 4)
+ore_per_room = Vector2i(2, 4)
 start_depth = 0.3
 enemies = Dictionary[PackedScene, int]({
-ExtResource("2"): 4,
-ExtResource("3"): 4,
-ExtResource("4"): 3
+ExtResource("2"): 2,
+ExtResource("3"): 2,
+ExtResource("4"): 1
 })

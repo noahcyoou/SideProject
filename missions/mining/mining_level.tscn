@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://missions/mining/mining_level.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://b1b7q7bou6sq4" path="res://player/player.tscn" id="2"]
@@ -9,6 +9,8 @@
 [ext_resource type="Resource" path="res://items/cryo_crystal.tres" id="7"]
 [ext_resource type="Resource" path="res://items/star_gold.tres" id="8"]
 [ext_resource type="Script" path="res://items/item_data.gd" id="9"]
+
+[ext_resource type="Script" path="res://missions/mining/mine_map.gd" id="map"]
 
 [node name="MiningLevel" type="Node2D"]
 script = ExtResource("1")
@@ -22,6 +24,8 @@ color = Color(0.13, 0.1, 0.17, 1)
 
 [node name="Rocks" type="Node2D" parent="."]
 
+[node name="Traps" type="Node2D" parent="."]
+
 [node name="Enemies" type="Node2D" parent="."]
 
 [node name="ExitZone" parent="." instance=ExtResource("3")]
@@ -31,3 +35,9 @@ prompt = "E: Return to ship"
 
 [node name="Hud" parent="." instance=ExtResource("4")]
 hint = "Move: WASD or arrows    Mine and fight: hold Space"
+
+[node name="Map" type="Control" parent="Hud"]
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+script = ExtResource("map")

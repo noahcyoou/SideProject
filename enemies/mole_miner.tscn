@@ -14,7 +14,7 @@ health = 7.0
 drops = 2
 damage = 2
 chase_speed = 48.0
-sight = 180.0
+sight = 260.0
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("2")

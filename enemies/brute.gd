@@ -69,6 +69,13 @@ func smash_rocks() -> void:
 			return
 
 
+func recover() -> void:
+	super()
+	angry_left = 0.0
+	change_state(State.WALKING, 0.0, Color.WHITE)
+	queue_redraw()
+
+
 func change_state(new_state: State, seconds: float, color: Color) -> void:
 	state = new_state
 	time_left = seconds

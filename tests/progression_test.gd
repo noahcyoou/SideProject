@@ -284,7 +284,7 @@ func check_board() -> void:
 	await tap(KEY_DOWN)
 	await tap(KEY_ENTER)
 	await wait(0.2)
-	check("The chosen mission starts", scene_path() == MINE_PATH and scene().size == Vector2i(44, 64))
+	check("The chosen mission starts", scene_path() == MINE_PATH and scene().rooms.size() == 8)
 	await shot("deep_dig")
 
 

@@ -17,6 +17,7 @@ var safe_time_left: float = 0.0
 var knockback: Vector2 = Vector2.ZERO
 
 @onready var mining_ray: RayCast2D = $MiningRay
+@onready var sprite: Sprite2D = $Sprite2D
 @onready var drill: Sprite2D = $Drill
 @onready var attack_area: Area2D = $AttackArea
 
@@ -82,6 +83,17 @@ func use_drill() -> void:
 	var target: Object = mining_ray.get_collider()
 	if target is Rock:
 		target.hit(power)
+
+
+## Gives health back, but never more than full. It is counted in half hearts.
+func heal(amount: int) -> void:
+	if health <= 0:
+		return
+	health = mini(health + amount, GameState.max_health())
+	health_changed.emit()
+	# A green flash shows that it worked.
+	sprite.modulate = Color(0.4, 2.0, 0.6)
+	create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.6)
 
 
 func take_damage(amount: int, from: Vector2) -> void:
