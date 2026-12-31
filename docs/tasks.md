@@ -43,8 +43,8 @@ Done when: earnings and XP unlock a new weapon or upgrade.
 Done when: a full mini dungeon is fun to replay.
 
 - [x] A. Health (4 hearts, with halves), damage and the death rule
-- [x] B. First weapon (the drill) and first enemy (the crawler), with loot
-- [x] C. More enemies: mites, mole miners and big moles
+- [x] B. First weapon (the drill) and first enemy, with loot
+- [x] C. Three dangerous enemies: a thrower, a jumper and a close fighter. More open mines
 - [ ] D. Mini dungeons made of rooms
 - [ ] E. Mini boss and rare materials
 - [ ] F. Teleporter

@@ -116,9 +116,9 @@ func check_market() -> void:
 		if shop.has_customer_waiting():
 			break
 		await wait(0.1)
-	var line: int = shop.line.size()
+	var first: Customer = shop.line[0]
 	await tap(KEY_E)
-	check("The register works after a visit", shop.line.size() < line)
+	check("The register works after a visit", not shop.line.has(first))
 	shop.close()
 	check("The report shows what you spent", "Spent at the market: 295" in scene().get_node("ReportPanel").visitors_label.text)
 	await shot("report_spent")
@@ -186,13 +186,14 @@ func check_effects() -> void:
 	var rock: Rock = scene().get_node("Rocks").get_child(-1)
 	rock.hit(GameState.value_of(GameState.DRILL_POWER))
 	check("A strong drill breaks copper in one hit", rock.is_queued_for_deletion() and GameState.backpack.get(copper, 0) == 1)
-	var enemy: Enemy = load("res://enemies/crawler.tscn").instantiate()
-	enemy.position = player.position + Vector2(14, 0)
+	var enemy: Enemy = load("res://enemies/leaper.tscn").instantiate()
+	enemy.position = player.position + Vector2(18, 0)
+	enemy.health = 4.0
 	scene().get_node("Enemies").add_child(enemy)
 	await wait(0.05)
 	await tap(KEY_SPACE)
 	await wait(0.1)
-	check("And beats a crawler in one hit", not is_instance_valid(enemy))
+	check("And hits enemies four times as hard", not is_instance_valid(enemy))
 
 
 ## With the biggest case, six aliens fit in the ship and in the line.

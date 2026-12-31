@@ -2,8 +2,8 @@ class_name Stone
 extends Area2D
 ## A stone thrown by a mole miner. It breaks on you or on the rocks.
 
-@export var speed: float = 110.0
-@export var damage: int = 1
+@export var speed: float = 130.0
+@export var damage: int = 2
 
 var direction: Vector2 = Vector2.RIGHT
 

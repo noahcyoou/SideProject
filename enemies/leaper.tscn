@@ -1,0 +1,26 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://enemies/leaper.gd" id="1"]
+[ext_resource type="Texture2D" path="res://enemies/leaper.png" id="2"]
+
+[sub_resource type="RectangleShape2D" id="Body"]
+size = Vector2(14, 14)
+
+[node name="Leaper" type="CharacterBody2D"]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1")
+health = 8.0
+drops = 2
+drop_chance = 0.75
+damage = 2
+chase_speed = 48.0
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("Body")
+
+[node name="SightRay" type="RayCast2D" parent="."]
+enabled = false

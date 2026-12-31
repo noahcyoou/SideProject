@@ -37,6 +37,13 @@ func hit(power: float) -> void:
 	queue_free()
 
 
+## An enemy broke it: the material always falls on the ground.
+func smash() -> void:
+	if item != null:
+		dropped_item.emit(item, position)
+	queue_free()
+
+
 ## Turns bright for a moment, so you can see that the hit worked.
 func flash() -> void:
 	modulate = Color(1.8, 1.8, 1.8)

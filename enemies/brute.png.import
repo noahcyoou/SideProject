@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://fhm4mvt5wbqd"
-path="res://.godot/imported/mite.png-4348a0d095bfff323d9ba7977ffd7b46.ctex"
+uid="uid://cyp3vsl2eokej"
+path="res://.godot/imported/brute.png-a2050271775fe0d17a91893172a48e44.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://enemies/mite.png"
-dest_files=["res://.godot/imported/mite.png-4348a0d095bfff323d9ba7977ffd7b46.ctex"]
+source_file="res://enemies/brute.png"
+dest_files=["res://.godot/imported/brute.png-a2050271775fe0d17a91893172a48e44.ctex"]
 
 [params]
 

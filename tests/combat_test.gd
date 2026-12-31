@@ -2,10 +2,9 @@ extends GameTest
 ## Checks enemies, health and what happens when you run out of it.
 ## In Godot, open combat_test.tscn and press F6 to run it.
 
-const CRAWLER: PackedScene = preload("res://enemies/crawler.tscn")
-const MITE: PackedScene = preload("res://enemies/mite.tscn")
+const LEAPER: PackedScene = preload("res://enemies/leaper.tscn")
 const MOLE_MINER: PackedScene = preload("res://enemies/mole_miner.tscn")
-const BIG_MOLE: PackedScene = preload("res://enemies/big_mole.tscn")
+const BRUTE: PackedScene = preload("res://enemies/brute.tscn")
 
 var iron: ItemData = load("res://items/scrap_iron.tres")
 var quick_dig: MissionData = load("res://missions/mining/quick_dig.tres")
@@ -23,14 +22,14 @@ func run() -> void:
 	for enemy: Enemy in enemies.get_children():
 		all_connected = all_connected and enemy.dropped_loot.is_connected(scene().drop_loot)
 	check("Every enemy in the mine can drop loot", all_connected)
-	check("The mission decides how many enemies", enemies.get_child_count() == 11 and quick_dig.enemies[CRAWLER] == 8)
+	check("The mission decides how many enemies", enemies.get_child_count() == 5 and quick_dig.enemies[BRUTE] == 1)
 	var far_enough: bool = true
 	var in_rock: bool = false
 	for enemy: Enemy in enemies.get_children():
-		if enemy.position.distance_to(player.position) < 105.0: # It may have wandered a little.
+		if enemy.position.distance_to(player.position) < 195.0: # It may have wandered a little.
 			far_enough = false
 		for rock: Rock in scene().get_node("Rocks").get_children():
-			if rock.position.distance_to(enemy.position) < 8.0:
+			if rock.position.distance_to(enemy.position) < 19.0:
 				in_rock = true
 	check("None start next to you", far_enough)
 	check("None start inside a rock", not in_rock)
@@ -38,36 +37,25 @@ func run() -> void:
 
 	var near: int = 0
 	for enemy: Enemy in enemies.get_children():
-		if enemy.position.distance_to(player.position) < 14.0 * 16.0:
+		if enemy.position.distance_to(player.position) < 19.5 * 16.0:
 			near += 1
 	check("Some start close enough to meet early", near >= 1)
 
-	# One enemy in an empty mine, so nothing else gets in the way.
+	await check_new_mine_every_time()
+	player = scene().get_node("Player")
+
 	clear_mine()
 	await wait(0.1)
 	player.position = Vector2(300, 300)
-	player.face(Vector2.RIGHT)
-	var enemy: Enemy = add_enemy(Vector2(370, 300))
-	await wait(0.4)
-	check("It chases you when it sees you", enemy.position.x < 360.0)
-	await wait(1.4)
-	check("Touching it costs half a heart", player.health == 7)
-	await shot("enemy_hit")
+	player.take_damage(1, player.position + Vector2.RIGHT)
+	await wait(0.3)
 	var hud: CanvasLayer = scene().get_node("Hud")
 	check("The last heart is a half", hud.hearts.size.x == 42.0 and hud.lost_hearts.size.x == 48.0)
 	check("You get pushed away", player.position.x < 299.0)
 
-	# Fight back with the drill.
-	player.position = Vector2(300, 300)
-	enemy.position = Vector2(318, 300)
-	player.face(Vector2.RIGHT)
-	send_key(KEY_SPACE, true)
-	await wait(0.1)
-	await shot("enemy_fight")
-	await wait(2.4)
-	send_key(KEY_SPACE, false)
-	check("Three hits defeat it", not is_instance_valid(enemy))
-	check("Fighting well costs at most half a heart more", player.health >= 6)
+	await check_brute(player)
+	await check_leaper(player)
+	await check_mole_miner(player)
 
 	await check_loot(player)
 
@@ -75,15 +63,12 @@ func run() -> void:
 	player.position = Vector2(300, 300)
 	for y: int in range(200, 401, 16):
 		scene().add_rock(Vector2i(21, y / 16), null, true)
-	enemy = add_enemy(Vector2(380, 300))
+	var enemy: Enemy = add_enemy(Vector2(380, 300))
 	await wait(0.1)
 	check("Rocks hide you", not enemy.can_see(player))
 	enemy.queue_free()
 
 	await check_tunnel(player)
-	await check_mites(player)
-	await check_mole_miner(player)
-	await check_big_mole(player)
 	player.health = 6
 
 	# Running out of health.
@@ -109,99 +94,168 @@ func run() -> void:
 	await check_all_missions()
 
 
-func check_mites(player: Player) -> void:
+func check_new_mine_every_time() -> void:
+	var before: Array[Vector2] = rock_places()
+	var share: float = before.size() / float(scene().size.x * scene().size.y)
+	check("About half of the mine is open", share > 0.38 and share < 0.56)
+	await go_to(MINE_PATH)
+	var after: Array[Vector2] = rock_places()
+	var same: int = after.filter(func(place: Vector2) -> bool: return before.has(place)).size()
+	check("The same mission gives a new mine every time", same < after.size() * 0.8)
+	await shot("open_mine")
+
+
+func rock_places() -> Array[Vector2]:
+	var places: Array[Vector2] = []
+	for rock: Rock in scene().get_node("Rocks").get_children():
+		places.append(rock.position)
+	return places
+
+
+func reset_player(player: Player) -> void:
 	player.position = Vector2(300, 300)
+	player.knockback = Vector2.ZERO
 	player.health = 8
+	player.safe_time_left = 0.0
 	player.face(Vector2.RIGHT)
-	var mites: Array[Enemy] = []
-	for i: int in 3:
-		mites.append(scene().add_enemy(MITE, Vector2(380 + i * 8, 296 + i * 4)))
+
+
+func check_brute(player: Player) -> void:
+	reset_player(player)
+	var brute: Brute = scene().add_enemy(BRUTE, Vector2(370, 300))
+	var tough: float = brute.health
 	await wait(0.4)
-	await shot("mites")
+	check("The brute walks at you", brute.position.x < 355.0)
+	await until(func() -> bool: return brute.state == Brute.State.WARNING)
+	check("It warns you before it slashes", brute.state == Brute.State.WARNING and player.health == 8)
+	await wait(0.2)
+	await shot("brute_warning")
+	await until(func() -> bool: return brute.state == Brute.State.TIRED)
+	check("Its slash costs a heart and a half", player.health == 5)
+	await shot("brute_slash")
+
+	# Step back when it warns you.
+	reset_player(player)
+	brute.position = Vector2(345, 300)
+	brute.change_state(Brute.State.WALKING, 0.0, Color.WHITE)
+	await until(func() -> bool: return brute.state == Brute.State.WARNING)
+	await wait(0.2) # The time you need to react.
+	send_key(KEY_A, true)
+	await until(func() -> bool: return brute.state == Brute.State.TIRED)
+	send_key(KEY_A, false)
+	check("You can step back from it", player.health == 8)
+
+	# Rocks don't stop it.
+	reset_player(player)
+	brute.position = Vector2(400, 300)
+	brute.change_state(Brute.State.WALKING, 0.0, Color.WHITE)
+	brute.angry_left = 4.0
+	for y: int in range(14, 24):
+		scene().add_rock(Vector2i(21, y), iron if y in [18, 19] else null, true)
+		scene().add_rock(Vector2i(22, y), null, true)
+	var bag: int = GameState.backpack_count()
+	await wait(2.0)
+	await shot("brute_smash")
+	check("It smashes through rocks", brute.position.x < 350.0)
+	check("The material falls on the ground", GameState.backpack_count() == bag)
+	brute.hit(Vector2.RIGHT, brute.health - 1.0)
+	check("It is tough", tough == 14.0 and not brute.is_queued_for_deletion())
+	clear_mine()
+	await wait(0.1)
+
+
+func check_leaper(player: Player) -> void:
+	reset_player(player)
+	var leaper: Leaper = scene().add_enemy(LEAPER, Vector2(390, 300))
+	await wait(0.2)
+	check("The leaper crouches first", leaper.state == Leaper.State.CROUCHING and player.health == 8)
+	await until(func() -> bool: return leaper.state == Leaper.State.JUMPING)
+	await wait(0.2)
+	await shot("leaper_jump")
+	check("You can't hit it in the air", leaper.collision_layer == 0)
+	await until(func() -> bool: return leaper.state == Leaper.State.TIRED)
+	check("Landing on you costs a heart", player.health == 6)
+	await shot("leaper_land")
+
+	# Leave the red circle.
+	reset_player(player)
+	leaper.position = Vector2(390, 300)
+	leaper.change_state(Leaper.State.WALKING, 0.0, Color.WHITE)
+	await until(func() -> bool: return leaper.state == Leaper.State.JUMPING)
+	await wait(0.15)
+	send_key(KEY_S, true)
+	await until(func() -> bool: return leaper.state == Leaper.State.TIRED)
+	send_key(KEY_S, false)
+	check("You can dodge the jump", player.health == 8)
+
+	# Then fight back while it is tired.
+	reset_player(player)
+	leaper.position = Vector2(315, 300)
+	leaper.change_state(Leaper.State.TIRED, 9.0, Leaper.TIRED_COLOR)
 	send_key(KEY_SPACE, true)
-	await wait(2.5)
+	await wait(0.6)
+	check("The drill hurts it", is_instance_valid(leaper) and leaper.health < 8.0)
+	await wait(2.2)
 	send_key(KEY_SPACE, false)
-	var left: int = mites.filter(func(mite: Variant) -> bool: return is_instance_valid(mite)).size()
-	check("One hit is enough for a mite", left <= 1)
+	check("And defeats it", not is_instance_valid(leaper))
 	clear_mine()
 	await wait(0.1)
 
 
 func check_mole_miner(player: Player) -> void:
-	player.position = Vector2(300, 300)
-	player.health = 8
-	player.safe_time_left = 0.0
-	var mole: MoleMiner = scene().add_enemy(MOLE_MINER, Vector2(380, 300))
-	await wait(0.8)
-	check("It warns you before it throws", mole.sprite.modulate == MoleMiner.AIM_COLOR and find_stone() == null)
-	await wait(0.35)
-	check("Then it throws a stone", find_stone() != null)
+	reset_player(player)
+	var mole: MoleMiner = scene().add_enemy(MOLE_MINER, Vector2(400, 300))
+	await wait(0.7)
+	check("The miner warns you before it throws", mole.sprite.modulate == Enemy.WARNING_COLOR and count_stones() == 0)
+	await wait(0.4)
+	check("Then it throws three rocks", count_stones() == 3)
+	await wait(0.15)
 	await shot("mole_miner")
-	await wait(1.0)
-	check("A stone costs half a heart", player.health == 7 and find_stone() == null)
+	await wait(0.6)
+	check("A rock costs a heart", player.health == 6)
 
 	# Step aside after the throw.
-	player.position = Vector2(300, 300)
-	player.safe_time_left = 0.0
-	mole.position = Vector2(385, 300)
+	clear_stones()
+	reset_player(player)
+	mole.position = Vector2(400, 300)
+	await wait(0.1) # It needs a moment to see you.
 	mole.time_until_throw = 0.05
-	await wait(0.15)
-	await hold(KEY_S, 0.5)
-	await wait(0.6)
-	check("You can dodge a stone", player.health == 7)
+	await wait(0.25)
+	await hold(KEY_S, 0.17)
+	await wait(0.9)
+	check("You can slip between two rocks", player.health == 8)
 
-	mole.position = player.position + Vector2(30, 0)
-	mole.time_until_throw = 2.0
+	mole.position = player.position + Vector2(40, 0)
+	mole.time_until_throw = 2.2
 	await wait(1.0)
-	check("It backs away when you come close", mole.position.distance_to(player.position) > 44.0)
+	check("It backs away when you come close", mole.position.distance_to(player.position) > 60.0)
 
-	# A stone breaks on rock.
-	for stone: Node in scene().get_children().filter(func(node: Node) -> bool: return node is Stone):
-		stone.free()
+	clear_stones()
 	mole.free()
 	scene().add_rock(Vector2i(25, 10), null, true)
-	scene().add_stone(Vector2(360, 168), Vector2.RIGHT)
+	scene().add_stone(Vector2(360, 168), Vector2.RIGHT, 2)
 	await wait(0.8)
-	check("Stones break on rocks", find_stone() == null)
+	check("Its rocks break on the walls", count_stones() == 0)
 	clear_mine()
 	await wait(0.1)
 
 
-func check_big_mole(player: Player) -> void:
-	player.position = Vector2(300, 300)
-	player.health = 8
-	player.safe_time_left = 0.0
-	var mole: BigMole = scene().add_enemy(BIG_MOLE, Vector2(370, 300))
-	await wait(0.3)
-	check("It gets ready first", mole.state == BigMole.State.GETTING_READY and mole.position.x > 365.0)
-	await shot("big_mole_ready")
-	await wait(1.0)
-	check("Its charge costs a whole heart", player.health == 6)
-	await wait(0.4)
-	check("Then it rests", mole.state == BigMole.State.RESTING)
+## Waits until something happens, but never longer than four seconds.
+func until(happened: Callable) -> void:
+	for i: int in 240:
+		if happened.call():
+			return
+		await get_tree().physics_frame
 
-	# Dodge the next one by stepping aside.
-	mole.position = Vector2(370, 300)
-	player.position = Vector2(300, 300)
-	player.safe_time_left = 0.0
-	player.knockback = Vector2.ZERO
-	mole.state = BigMole.State.WALKING
-	await wait(0.1)
-	await hold(KEY_S, 0.6)
-	await wait(0.6)
-	check("You can dodge a charge", player.health == 6)
-	await shot("big_mole_rest")
 
-	mole.hit(Vector2.RIGHT, 9.0)
-	check("It is tough", not mole.is_queued_for_deletion())
-	mole.hit(Vector2.RIGHT, 1.0)
-	await wait(0.1)
-	var found: Array[Node] = scene().get_children().filter(func(node: Node) -> bool: return node is Pickup)
-	check("It always drops three materials", found.size() == 3)
-	await shot("big_mole_loot")
-	for pickup: Node in found:
-		pickup.queue_free()
-	await wait(0.1)
+func clear_stones() -> void:
+	for node: Node in scene().get_children():
+		if node is Stone:
+			node.free()
+
+
+func count_stones() -> int:
+	return scene().get_children().filter(func(node: Node) -> bool: return node is Stone and not node.is_queued_for_deletion()).size()
 
 
 ## Every mission must build the right enemies, all outside the rocks.
@@ -215,7 +269,7 @@ func check_all_missions() -> void:
 		for enemy: Enemy in scene().get_node("Enemies").get_children():
 			counts[enemy.scene_file_path] = counts.get(enemy.scene_file_path, 0) + 1
 			for rock: Rock in scene().get_node("Rocks").get_children():
-				if rock.position.distance_to(enemy.position) < 8.0:
+				if rock.position.distance_to(enemy.position) < 19.0:
 					in_rock = true
 		var right: bool = counts.size() == mission.enemies.size()
 		for enemy_scene: PackedScene in mission.enemies:
@@ -224,14 +278,8 @@ func check_all_missions() -> void:
 		await shot("mission_" + file)
 
 
-func find_stone() -> Stone:
-	for node: Node in scene().get_children():
-		if node is Stone and not node.is_queued_for_deletion():
-			return node
-	return null
 
-
-## A crawler that is a bit too high or too low must still enter a one-tile tunnel.
+## An enemy that is a bit too high or too low must still enter a one-tile tunnel.
 func check_tunnel(player: Player) -> void:
 	for start_y: float in [354.0, 366.0]:
 		clear_mine()
@@ -241,7 +289,8 @@ func check_tunnel(player: Player) -> void:
 			scene().add_rock(Vector2i(x, 23), null, true)
 		player.position = Vector2(520, start_y)
 		player.safe_time_left = 99.0
-		var enemy: Enemy = add_enemy(Vector2(440, start_y))
+		var enemy: Leaper = add_enemy(Vector2(440, start_y))
+		enemy.jump_distance = 0.0 # Only walk.
 		await wait(2.5)
 		check("It fits through a tunnel from y %d" % start_y, enemy.position.distance_to(player.position) < 20.0)
 	clear_mine()
@@ -254,6 +303,7 @@ func check_loot(player: Player) -> void:
 	player.position = Vector2(100, 300)
 	var enemy: Enemy = add_enemy(Vector2(400, 300))
 	enemy.dropped_loot.connect(scene().drop_loot)
+	enemy.drops = 1
 	enemy.health = 1
 	enemy.drop_chance = 1.0
 	enemy.hit(Vector2.RIGHT, 1)
@@ -269,6 +319,7 @@ func check_loot(player: Player) -> void:
 
 	enemy = add_enemy(Vector2(400, 300))
 	enemy.dropped_loot.connect(scene().drop_loot)
+	enemy.drops = 1
 	enemy.health = 1
 	enemy.drop_chance = 0.0
 	enemy.hit(Vector2.RIGHT, 1)
@@ -315,7 +366,7 @@ func clear_mine() -> void:
 
 
 func add_enemy(where: Vector2) -> Enemy:
-	var enemy: Enemy = CRAWLER.instantiate()
+	var enemy: Enemy = LEAPER.instantiate()
 	enemy.position = where
 	scene().get_node("Enemies").add_child(enemy)
 	return enemy

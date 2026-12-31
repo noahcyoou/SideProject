@@ -2,30 +2,33 @@ extends Node2D
 ## Builds a different mine every time.
 
 const ROCK_SCENE: PackedScene = preload("res://missions/mining/rock.tscn")
-const CRAWLER_SCENE: PackedScene = preload("res://enemies/crawler.tscn")
+const LEAPER_SCENE: PackedScene = preload("res://enemies/leaper.tscn")
 const STONE_SCENE: PackedScene = preload("res://enemies/stone.tscn")
 const PICKUP_SCENE: PackedScene = preload("res://items/pickup.tscn")
 const TILE: int = 16
 ## Enemies drop what you would find this much deeper, so it's often rarer.
 const LOOT_DEPTH_BONUS: float = 0.3
-## Enemies start at least this many tiles away from you.
-const SAFE_TILES: float = 7.0
+## Enemies start at least this many tiles away from you, so none sees you right away.
+const SAFE_TILES: float = 13.0
 ## One enemy out of three starts closer than this, so you meet some early.
-## They are the first ones in the mission's list, so put the easy ones first.
-const NEAR_TILES: float = 14.0
+const NEAR_TILES: float = 19.0
+## Two enemies never start closer to each other than this.
+const APART_TILES: float = 7.0
 ## Rocks near the ship hold few materials. From this many tiles, they hold the normal amount.
 const RICH_TILES: float = 18.0
 
 ## The mine's size, in tiles.
 @export var size: Vector2i = Vector2i(44, 56)
+## How much of the mine is rock. The rest is open caves.
+@export_range(0.0, 1.0) var rock_amount: float = 0.48
 ## The chance that a rock holds a material. 0.2 means 1 rock in 5.
-@export_range(0.0, 1.0) var ore_chance: float = 0.2
+@export_range(0.0, 1.0) var ore_chance: float = 0.15
 ## The materials that can appear. Add your own .tres files here.
 @export var materials: Array[ItemData] = []
 ## How deep the top of the mine already is.
 @export_range(0.0, 1.0) var start_depth: float = 0.0
 ## Enemy scene -> how many.
-@export var enemy_list: Dictionary[PackedScene, int] = {CRAWLER_SCENE: 5}
+@export var enemy_list: Dictionary[PackedScene, int] = {LEAPER_SCENE: 3}
 
 ## The tiles without rock, where enemies can appear.
 var empty_tiles: Array[Vector2i] = []
@@ -43,6 +46,7 @@ func _ready() -> void:
 	var mission: MissionData = GameState.current_mission
 	if mission != null:
 		size = mission.mine_size
+		rock_amount = mission.rock_amount
 		ore_chance = mission.ore_chance
 		start_depth = mission.start_depth
 		enemy_list = mission.enemies
@@ -70,8 +74,10 @@ func build(start: Vector2i) -> void:
 	# Noise gives smooth random values, so rocks form blobs and caves
 	# instead of being sprinkled everywhere.
 	var noise: FastNoiseLite = FastNoiseLite.new()
+	# A new random number each time, so no two mines are the same.
 	noise.seed = randi()
-	noise.frequency = 0.1
+	noise.frequency = 0.08
+	var limit: float = rock_limit(noise)
 
 	for y: int in size.y:
 		for x: int in size.x:
@@ -81,7 +87,7 @@ func build(start: Vector2i) -> void:
 				add_rock(tile, null, false)
 			elif tile.distance_to(start) < 4.0:
 				continue # Keep the landing area empty.
-			elif noise.get_noise_2d(x, y) > -0.1:
+			elif noise.get_noise_2d(x, y) > limit:
 				var item: ItemData = null
 				var richness: float = clampf(tile.distance_to(start) / RICH_TILES, 0.0, 1.0)
 				# Multiplying it by itself keeps it low for longer.
@@ -92,37 +98,51 @@ func build(start: Vector2i) -> void:
 				empty_tiles.append(tile)
 
 
+## Finds the noise value that turns the right part of the mine into rock.
+## Without this, some mines would be almost full and others almost empty.
+func rock_limit(noise: FastNoiseLite) -> float:
+	var values: Array[float] = []
+	for y: int in size.y:
+		for x: int in size.x:
+			values.append(noise.get_noise_2d(x, y))
+	values.sort()
+	return values[int((values.size() - 1) * (1.0 - rock_amount))]
+
+
+## True when the eight tiles around it are empty too. Big enemies need the room.
+func has_room(tile: Vector2i) -> bool:
+	for y: int in [-1, 0, 1]:
+		for x: int in [-1, 0, 1]:
+			if not empty_tiles.has(tile + Vector2i(x, y)):
+				return false
+	return true
+
+
 func add_enemies(player_tile: Vector2i) -> void:
-	empty_tiles.shuffle()
-	var near: Array[Vector2i] = []
-	var far: Array[Vector2i] = []
-	for tile: Vector2i in empty_tiles:
-		var distance: float = tile.distance_to(player_tile)
-		if distance >= NEAR_TILES:
-			far.append(tile)
-		elif distance >= SAFE_TILES:
-			near.append(tile)
-
-	var total: int = 0
-	for amount: int in enemy_list.values():
-		total += amount
-	var near_left: int = ceili(total / 3.0)
-
+	# One entry per enemy, in a random order, so you never know what comes first.
+	var waiting: Array[PackedScene] = []
 	for enemy_scene: PackedScene in enemy_list:
-		var left: int = enemy_list[enemy_scene]
-		while left > 0:
-			# If there is no room nearby, they simply start further away.
-			var tiles: Array[Vector2i] = near if near_left > 0 and not near.is_empty() else far
-			if tiles.is_empty():
-				return
-			var where: Vector2 = tile_center(tiles.pop_back())
-			var enemy: Enemy = add_enemy(enemy_scene, where)
-			var group: int = mini(enemy.group_size, left)
-			for i: int in range(1, group):
-				# The rest of the group shares the tile.
-				add_enemy(enemy_scene, where + Vector2(4, 0).rotated(TAU * i / group))
-			left -= group
-			near_left -= group
+		for i: int in enemy_list[enemy_scene]:
+			waiting.append(enemy_scene)
+	waiting.shuffle()
+	var near_left: int = ceili(waiting.size() / 3.0)
+
+	empty_tiles.shuffle()
+	var used: Array[Vector2i] = []
+	# First the ones close to you, then the ones far away.
+	for near: bool in [true, false]:
+		for tile: Vector2i in empty_tiles:
+			if waiting.is_empty() or (near and near_left == 0):
+				break
+			var distance: float = tile.distance_to(player_tile)
+			if distance < SAFE_TILES or (distance < NEAR_TILES) != near or not has_room(tile):
+				continue
+			# Spread them out, so you don't meet them all at once.
+			if used.any(func(other: Vector2i) -> bool: return other.distance_to(tile) < APART_TILES):
+				continue
+			used.append(tile)
+			add_enemy(waiting.pop_back(), tile_center(tile))
+			near_left -= 1
 
 
 func add_enemy(enemy_scene: PackedScene, where: Vector2) -> Enemy:
@@ -135,10 +155,11 @@ func add_enemy(enemy_scene: PackedScene, where: Vector2) -> Enemy:
 	return enemy
 
 
-func add_stone(where: Vector2, direction: Vector2) -> void:
+func add_stone(where: Vector2, direction: Vector2, damage: int) -> void:
 	var stone: Stone = STONE_SCENE.instantiate()
 	stone.position = where
 	stone.direction = direction
+	stone.damage = damage
 	add_child(stone)
 
 

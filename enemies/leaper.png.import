@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://xpb0no6d4vc7"
-path="res://.godot/imported/crawler.png-f6e5fd04e36883d72a6c79024f3fe9f4.ctex"
+uid="uid://fxsls8p0kjxh"
+path="res://.godot/imported/leaper.png-a43e77d1151c48f558b238515d9f87c0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://enemies/crawler.png"
-dest_files=["res://.godot/imported/crawler.png-f6e5fd04e36883d72a6c79024f3fe9f4.ctex"]
+source_file="res://enemies/leaper.png"
+dest_files=["res://.godot/imported/leaper.png-a43e77d1151c48f558b238515d9f87c0.ctex"]
 
 [params]
 

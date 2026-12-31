@@ -15,7 +15,10 @@ extends Resource
 
 @export_group("Mine")
 @export var mine_size: Vector2i = Vector2i(44, 56)
-@export_range(0.0, 1.0) var ore_chance: float = 0.2
+## How much of the mine is rock. The rest is open caves.
+@export_range(0.0, 1.0) var rock_amount: float = 0.48
+## The chance that a rock holds a material. Lower means longer trips.
+@export_range(0.0, 1.0) var ore_chance: float = 0.15
 ## Which enemies live there: enemy scene -> how many.
 @export var enemies: Dictionary[PackedScene, int] = {}
 ## How deep the top of the mine already is. Deeper means rarer materials.

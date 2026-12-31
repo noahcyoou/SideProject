@@ -1,28 +1,30 @@
 class_name Enemy
 extends CharacterBody2D
-## A creature of the mine. It wanders around, and chases you when it sees you.
-## Crawlers and mites use this script. The moles add their own think().
+## What every enemy has in common: health, sight, walking and loot.
+## Each enemy has its own script that replaces think() with its own attack.
+## Touching an enemy doesn't hurt. Its attacks do, and it always warns you first.
 
 ## Sent when you defeat it and it drops something. The mine decides what.
 signal dropped_loot(where: Vector2)
 
 const TILE: float = 16.0
+## The colors that show what it is doing.
+const WARNING_COLOR: Color = Color(1.8, 1.6, 0.6)
+const TIRED_COLOR: Color = Color(0.6, 0.65, 0.8)
 
-@export var health: float = 3.0
+@export var health: float = 8.0
 ## The chance that it drops a material. 0.6 means 6 times out of 10.
-@export_range(0.0, 1.0) var drop_chance: float = 0.6
+@export_range(0.0, 1.0) var drop_chance: float = 1.0
 ## How many materials it can drop. Each one has the chance above.
 @export var drops: int = 1
-## Half hearts you lose when it touches you.
-@export var damage: int = 1
+## Half hearts you lose when its attack hits you.
+@export var damage: int = 2
 @export var wander_speed: float = 20.0
 @export var chase_speed: float = 50.0
 ## How far it can see, in pixels. One tile is 16.
-@export var sight: float = 100.0
+@export var sight: float = 150.0
 ## How hard your drill pushes it back.
-@export var push: float = 160.0
-## Some creatures live in groups.
-@export var group_size: int = 1
+@export var push: float = 30.0
 
 var wander_direction: Vector2 = Vector2.ZERO
 var time_until_turn: float = 0.0
@@ -31,7 +33,6 @@ var knockback: Vector2 = Vector2.ZERO
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var sight_ray: RayCast2D = $SightRay
-@onready var touch_area: Area2D = $TouchArea
 
 
 func _physics_process(delta: float) -> void:
@@ -43,19 +44,13 @@ func _physics_process(delta: float) -> void:
 	knockback = knockback.move_toward(Vector2.ZERO, 500.0 * delta)
 	move_and_slide()
 
-	for body: Node2D in touch_area.get_overlapping_bodies():
-		if body is Player:
-			body.take_damage(damage, position)
 
-
-## Decides where to go. Other enemies replace this function with their own.
+## Decides what to do. Every enemy replaces this function with its own.
 func think(player: Player, delta: float) -> void:
 	if player != null and can_see(player):
 		chase(player.position)
-		sprite.modulate = Color(1.0, 0.6, 0.6)
 	else:
 		wander(delta)
-		sprite.modulate = Color.WHITE
 
 
 func chase(target: Vector2) -> void:
@@ -87,6 +82,12 @@ func can_see(player: Player) -> bool:
 	sight_ray.target_position = player.position - position
 	sight_ray.force_raycast_update()
 	return sight_ray.get_collider() == player
+
+
+## Hurts the player if they are inside this circle.
+func strike(player: Player, center: Vector2, radius: float) -> void:
+	if player != null and player.position.distance_to(center) < radius:
+		player.take_damage(damage, position)
 
 
 func hit(direction: Vector2, power: float) -> void:

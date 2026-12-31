@@ -1,9 +1,9 @@
 [gd_resource type="Resource" script_class="MissionData" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://missions/mission_data.gd" id="1"]
-[ext_resource type="PackedScene" path="res://enemies/crawler.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://enemies/mite.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://enemies/mole_miner.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://enemies/leaper.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://enemies/mole_miner.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://enemies/brute.tscn" id="4"]
 
 [resource]
 script = ExtResource("1")
@@ -13,10 +13,10 @@ required_level = 2
 goal = 10
 xp = 50
 mine_size = Vector2i(44, 64)
-ore_chance = 0.2
+ore_chance = 0.15
 start_depth = 0.3
 enemies = Dictionary[PackedScene, int]({
-ExtResource("2"): 9,
-ExtResource("3"): 6,
-ExtResource("4"): 4
+ExtResource("2"): 4,
+ExtResource("3"): 3,
+ExtResource("4"): 2
 })

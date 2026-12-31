@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://enemies/stone.png" id="2"]
 
 [sub_resource type="CircleShape2D" id="Shape"]
-radius = 3.0
+radius = 5.0
 
 [node name="Stone" type="Area2D"]
 collision_layer = 0
