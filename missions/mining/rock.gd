@@ -2,6 +2,9 @@ class_name Rock
 extends StaticBody2D
 ## One block of the mine. It can hold a material, or nothing.
 
+## Sent when the rock breaks but your backpack is full.
+signal dropped_item(item: ItemData, where: Vector2)
+
 ## The material inside. Empty means plain rock.
 var item: ItemData = null
 ## The edges of the mine can't be broken.
@@ -24,15 +27,13 @@ func _ready() -> void:
 func hit() -> void:
 	if not breakable:
 		return
-	# Keep the material in the rock when there is no room for it.
-	if item != null and GameState.is_backpack_full():
-		return
 	hits_left -= 1
 	if hits_left > 0:
 		flash()
 		return
-	if item != null:
-		GameState.add_to_backpack(item)
+	# With no room left, the material falls on the ground.
+	if item != null and not GameState.add_to_backpack(item):
+		dropped_item.emit(item, position)
 	queue_free()
 
 

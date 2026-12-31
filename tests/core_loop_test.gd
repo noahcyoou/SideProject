@@ -92,7 +92,9 @@ func check_mining() -> void:
 	while not GameState.is_backpack_full():
 		GameState.add_to_backpack(item)
 	await mine_rock(player, with_ore[1])
-	check("A full backpack keeps the ore in the rock", is_instance_valid(with_ore[1]))
+	check("A full backpack doesn't stop you from digging", not is_instance_valid(with_ore[1]))
+	var on_ground: Array[Node] = scene().get_children().filter(func(node: Node) -> bool: return node is Pickup)
+	check("The material falls on the ground", on_ground.size() == 1)
 	check("The backpack never goes over its limit", GameState.backpack_count() == GameState.BACKPACK_SIZE)
 	await shot("backpack_full")
 

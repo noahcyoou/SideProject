@@ -22,7 +22,7 @@ func refresh() -> void:
 		money_label.text += "   Rested"
 	var text: String = "Backpack: %d/%d" % [GameState.backpack_count(), GameState.BACKPACK_SIZE]
 	if GameState.is_backpack_full():
-		text += "  FULL"
+		text += "  FULL: return to the ship"
 	if GameState.current_mission != null:
 		text += "\nGoal: %d/%d" % [GameState.backpack_count(), GameState.current_mission.goal]
 	for item: ItemData in GameState.backpack:

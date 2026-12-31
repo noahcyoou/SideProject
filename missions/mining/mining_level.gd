@@ -8,7 +8,11 @@ const TILE: int = 16
 ## Enemies drop what you would find this much deeper, so it's often rarer.
 const LOOT_DEPTH_BONUS: float = 0.3
 ## Enemies start at least this many tiles away from you.
-const SAFE_TILES: float = 10.0
+const SAFE_TILES: float = 7.0
+## One enemy out of three starts closer than this, so you meet some early.
+const NEAR_TILES: float = 14.0
+## Rocks near the ship hold few materials. From this many tiles, they hold the normal amount.
+const RICH_TILES: float = 18.0
 
 ## The mine's size, in tiles.
 @export var size: Vector2i = Vector2i(44, 56)
@@ -42,7 +46,7 @@ func _ready() -> void:
 
 	var start: Vector2i = Vector2i(size.x / 2, 3)
 	build(start)
-	add_enemies(start)
+	add_enemies(start + Vector2i(0, 2))
 
 	exit_zone.position = tile_center(start)
 	player.position = tile_center(start + Vector2i(0, 2))
@@ -76,23 +80,34 @@ func build(start: Vector2i) -> void:
 				continue # Keep the landing area empty.
 			elif noise.get_noise_2d(x, y) > -0.1:
 				var item: ItemData = null
-				if randf() < ore_chance:
+				var richness: float = clampf(tile.distance_to(start) / RICH_TILES, 0.0, 1.0)
+				# Multiplying it by itself keeps it low for longer.
+				if randf() < ore_chance * richness * richness:
 					item = pick_material(depth_at(y))
 				add_rock(tile, item, true)
 			else:
 				empty_tiles.append(tile)
 
 
-func add_enemies(start: Vector2i) -> void:
+func add_enemies(player_tile: Vector2i) -> void:
 	empty_tiles.shuffle()
+	var near: Array[Vector2i] = []
+	var far: Array[Vector2i] = []
 	for tile: Vector2i in empty_tiles:
-		if enemies.get_child_count() >= enemy_count:
-			return
-		if tile.distance_to(start) >= SAFE_TILES:
-			var enemy: Enemy = ENEMY_SCENE.instantiate()
-			enemy.position = tile_center(tile)
-			enemy.dropped_loot.connect(drop_loot)
-			enemies.add_child(enemy)
+		var distance: float = tile.distance_to(player_tile)
+		if distance >= NEAR_TILES:
+			far.append(tile)
+		elif distance >= SAFE_TILES:
+			near.append(tile)
+
+	# If there is no room nearby, the others simply start further away.
+	var chosen: Array[Vector2i] = near.slice(0, ceili(enemy_count / 3.0))
+	chosen.append_array(far.slice(0, enemy_count - chosen.size()))
+	for tile: Vector2i in chosen:
+		var enemy: Enemy = ENEMY_SCENE.instantiate()
+		enemy.position = tile_center(tile)
+		enemy.dropped_loot.connect(drop_loot)
+		enemies.add_child(enemy)
 
 
 func add_rock(tile: Vector2i, item: ItemData, breakable: bool) -> void:
@@ -100,14 +115,21 @@ func add_rock(tile: Vector2i, item: ItemData, breakable: bool) -> void:
 	rock.item = item
 	rock.breakable = breakable
 	rock.position = tile_center(tile)
+	rock.dropped_item.connect(drop_item)
 	rocks.add_child(rock)
 
 
 func drop_loot(where: Vector2) -> void:
+	drop_item(pick_material(minf(depth_at(where.y / TILE) + LOOT_DEPTH_BONUS, 1.0)), where)
+
+
+## Puts a material on the ground.
+func drop_item(item: ItemData, where: Vector2) -> void:
 	var pickup: Pickup = PICKUP_SCENE.instantiate()
-	pickup.item = pick_material(minf(depth_at(where.y / TILE) + LOOT_DEPTH_BONUS, 1.0))
+	pickup.item = item
 	pickup.position = where
-	add_child(pickup)
+	# Wait for the end of the frame: new areas can't be added in the middle of a collision.
+	add_child.call_deferred(pickup)
 
 
 ## How deep a row of tiles is: 0 is the surface, 1 is the deepest.

@@ -7,7 +7,7 @@ extends Resource
 ## The level you need before you can take it.
 @export var required_level: int = 1
 ## How many materials you must bring back to complete it.
-@export var goal: int = 6
+@export var goal: int = 8
 ## The XP you get for completing it.
 @export var xp: int = 30
 ## The scene to play.

@@ -24,7 +24,7 @@ func run() -> void:
 	var far_enough: bool = true
 	var in_rock: bool = false
 	for enemy: Enemy in enemies.get_children():
-		if enemy.position.distance_to(player.position) < 100.0:
+		if enemy.position.distance_to(player.position) < 105.0: # It may have wandered a little.
 			far_enough = false
 		for rock: Rock in scene().get_node("Rocks").get_children():
 			if rock.position.distance_to(enemy.position) < 8.0:
@@ -32,6 +32,12 @@ func run() -> void:
 	check("None start next to you", far_enough)
 	check("None start inside a rock", not in_rock)
 	check("You start with full health", player.health == 8)
+
+	var near: int = 0
+	for enemy: Enemy in enemies.get_children():
+		if enemy.position.distance_to(player.position) < 14.0 * 16.0:
+			near += 1
+	check("Some start close enough to meet early", near >= 1)
 
 	# One enemy in an empty mine, so nothing else gets in the way.
 	clear_mine()
@@ -71,6 +77,8 @@ func run() -> void:
 	check("Rocks hide you", not enemy.can_see(player))
 	enemy.queue_free()
 
+	await check_tunnel(player)
+
 	# Running out of health.
 	for i: int in 4:
 		GameState.add_to_backpack(iron)
@@ -91,6 +99,24 @@ func run() -> void:
 	await start_mine()
 	check("Being rested gives an extra heart", scene().get_node("Player").health == 10)
 	await shot("mine_rested")
+
+
+## A crawler that is a bit too high or too low must still enter a one-tile tunnel.
+func check_tunnel(player: Player) -> void:
+	for start_y: float in [354.0, 366.0]:
+		clear_mine()
+		await wait(0.1)
+		for x: int in range(30, 36):
+			scene().add_rock(Vector2i(x, 21), null, true)
+			scene().add_rock(Vector2i(x, 23), null, true)
+		player.position = Vector2(520, start_y)
+		player.safe_time_left = 99.0
+		var enemy: Enemy = add_enemy(Vector2(440, start_y))
+		await wait(2.5)
+		check("It fits through a tunnel from y %d" % start_y, enemy.position.distance_to(player.position) < 20.0)
+	clear_mine()
+	player.safe_time_left = 0.0
+	await wait(0.1)
 
 
 func check_loot(player: Player) -> void:

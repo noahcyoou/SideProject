@@ -5,6 +5,8 @@ extends CharacterBody2D
 ## Sent when you defeat it and it drops something. The mine decides what.
 signal dropped_loot(where: Vector2)
 
+const TILE: float = 16.0
+
 @export var health: int = 3
 ## The chance that it drops a material. 0.6 means 6 times out of 10.
 @export_range(0.0, 1.0) var drop_chance: float = 0.6
@@ -29,7 +31,7 @@ func _physics_process(delta: float) -> void:
 	# The player scene is in a group called "player", so enemies can find it.
 	var player: Player = get_tree().get_first_node_in_group("player")
 	if player != null and can_see(player):
-		velocity = position.direction_to(player.position) * chase_speed
+		chase(player.position)
 		sprite.modulate = Color(1.0, 0.6, 0.6)
 	else:
 		wander(delta)
@@ -42,6 +44,20 @@ func _physics_process(delta: float) -> void:
 	for body: Node2D in touch_area.get_overlapping_bodies():
 		if body is Player:
 			body.take_damage(damage, position)
+
+
+func chase(target: Vector2) -> void:
+	var direction: Vector2 = position.direction_to(target)
+	velocity = direction * chase_speed
+	# A tunnel is only one tile wide. When a corner blocks the way,
+	# move to the middle of the tile first, to fit through.
+	if is_on_wall():
+		var tile_middle: Vector2 = (position / TILE).floor() * TILE + Vector2(TILE, TILE) / 2.0
+		var offset: Vector2 = tile_middle - position
+		if absf(direction.x) > absf(direction.y) and absf(offset.y) > 0.5:
+			velocity.y = signf(offset.y) * chase_speed
+		elif absf(direction.y) > absf(direction.x) and absf(offset.x) > 0.5:
+			velocity.x = signf(offset.x) * chase_speed
 
 
 func wander(delta: float) -> void:
