@@ -13,6 +13,7 @@ func run() -> void:
 	check_reactions()
 	check_xp()
 	await check_customers()
+	await check_picky_customers()
 	await check_board()
 	await check_sleep()
 	await check_saving()
@@ -197,6 +198,51 @@ func check_customers() -> void:
 	await tap(KEY_E)
 	await wait(8.0)
 	check("Nobody comes when the case is empty", shop.is_open and shop.customers.is_empty() and shop.report.visitors == 1)
+	shop.close()
+
+
+## High prices scare people away, but not for the whole day.
+func check_picky_customers() -> void:
+	GameState.new_game()
+	GameState.storage = {copper: 9, iron: 9, load("res://items/cryo_crystal.tres"): 9, gold: 9}
+	GameState.can_open_shop = true
+	await go_to(SHIP_PATH)
+	var shop: Shop = scene().get_node("Shop")
+	var panel: CanvasLayer = scene().get_node("StockPanel")
+	shop.min_wait = 0.3
+	shop.max_wait = 0.3
+	shop.max_customers = 1
+	await use_pad("CaseZone")
+	await wait(0.1)
+	var scroll: ScrollContainer = panel.item_rows.get_parent()
+	check("The four materials fit in the window", panel.item_rows.size.y <= scroll.size.y)
+	check("The window stays under the sun", panel.get_node("Panel").position.y >= 104.0)
+	await shot("stock_four")
+
+	# Only Tinkers accept 13 for copper.
+	GameState.set_price(copper, 13)
+	shop.change_amount(copper, 9)
+	GameState.requests.clear()
+	panel.main_button.grab_focus()
+	await tap(KEY_ENTER)
+	shop.had_request_today = true
+	shop.refusals_in_a_row = Shop.MAX_REFUSALS
+	await wait_until(func() -> bool: return shop.customers.size() == 1)
+	check("After two refusals, the next one is a buyer", shop.customers[0].species == tinker)
+	await wait_until(func() -> bool: return not shop.line.is_empty())
+	check("And they buy", shop.line[0].carrying == copper and shop.refusals_in_a_row == 0)
+	shop.close()
+	await tap(KEY_ENTER)
+
+	# A price that nobody accepts still sells nothing, and the game says so.
+	GameState.set_price(copper, 100)
+	GameState.can_open_shop = true
+	shop.change_amount(copper, 9)
+	shop.open()
+	shop.had_request_today = true
+	await wait_until(func() -> bool: return shop.report.visitors == 4)
+	check("Nobody ever buys at a crazy price", shop.report.found_too_expensive == 3 and shop.line.is_empty())
+	check("The game tells you to lower it", scene().message.text.begins_with("Nobody accepts"))
 	shop.close()
 
 

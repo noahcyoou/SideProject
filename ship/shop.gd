@@ -10,6 +10,9 @@ signal message(text: String)
 signal stock_changed
 
 const CUSTOMER_SCENE: PackedScene = preload("res://customers/customer.tscn")
+## After this many refusals in a row, the next visitor is one who will buy,
+## if any species accepts one of your prices. It avoids long streaks of bad luck.
+const MAX_REFUSALS: int = 2
 
 ## How long the shop stays open, in seconds. 180 is 3 minutes.
 @export var open_seconds: float = 180.0
@@ -31,6 +34,7 @@ var customers: Array[Customer] = []
 ## Only those lining up at the register. The first one is number 0.
 var line: Array[Customer] = []
 var had_request_today: bool = false
+var refusals_in_a_row: int = 0
 var report: DayReport = DayReport.new()
 
 @onready var hours_timer: Timer = $HoursTimer
@@ -100,11 +104,13 @@ func remove_missing_stock() -> void:
 func open() -> void:
 	is_open = true
 	had_request_today = false
+	refusals_in_a_row = 0
 	report = DayReport.new()
 	GameState.can_open_shop = false
 	hours_timer.start(open_seconds)
 	message.emit("You're open! Serve customers at the register.")
-	wait_for_next_customer()
+	# The first one doesn't make you wait.
+	arrival_timer.start(1.0)
 
 
 func close() -> void:
@@ -158,6 +164,14 @@ func _on_arrival_timer_timeout() -> void:
 	var customer: Customer = CUSTOMER_SCENE.instantiate()
 	customer.species = species_list.pick_random()
 	customer.is_asking = is_asking
+	if refusals_in_a_row >= MAX_REFUSALS and not is_asking:
+		var buyers: Array[SpeciesData] = species_list.filter(func(species: SpeciesData) -> bool: return not affordable_items(species).is_empty())
+		if buyers.is_empty():
+			message.emit("Nobody accepts these prices. Lower them at the display case.")
+		else:
+			customer.species = buyers.pick_random()
+			customer.is_sure_to_buy = true
+			refusals_in_a_row = 0
 	customer.target = spot.position
 	customer.door_position = door_spot.position
 	customer.finished_looking.connect(_on_customer_finished_looking)
@@ -194,7 +208,13 @@ func _on_customer_finished_looking(customer: Customer) -> void:
 
 ## The customer picks something behind the glass and thinks about the price.
 func decide(customer: Customer) -> void:
-	var item: ItemData = choose_item(customer.species)
+	var choices: Array[ItemData] = for_sale.keys()
+	if customer.is_sure_to_buy:
+		var affordable: Array[ItemData] = affordable_items(customer.species)
+		# It can be empty if you changed the prices while they were looking.
+		if not affordable.is_empty():
+			choices = affordable
+	var item: ItemData = choose_item(customer.species, choices)
 	var price: int = GameState.price_of(item)
 	var reaction: SpeciesData.Reaction = customer.species.react(item, price)
 	var opinion: String = ""
@@ -216,11 +236,13 @@ func decide(customer: Customer) -> void:
 
 	if not SpeciesData.buys(reaction):
 		report.found_too_expensive += 1
+		refusals_in_a_row += 1
 		customer.say_and_leave(customer.thought, opinion, color)
 		stock_changed.emit()
 		return
 
 	# They keep the price they saw, even if you change it now.
+	refusals_in_a_row = 0
 	customer.carrying = item
 	customer.price = price
 	customer.thought.text = opinion
@@ -229,9 +251,13 @@ func decide(customer: Customer) -> void:
 	add_to_line(customer)
 
 
-## Most customers want a favorite, when there is one in the case.
-func choose_item(species: SpeciesData) -> ItemData:
-	var available: Array[ItemData] = for_sale.keys()
+## What is in the case at a price this species accepts.
+func affordable_items(species: SpeciesData) -> Array[ItemData]:
+	return for_sale.keys().filter(func(item: ItemData) -> bool: return SpeciesData.buys(species.react(item, GameState.price_of(item))))
+
+
+## Most customers want a favorite, when there is one to choose.
+func choose_item(species: SpeciesData, available: Array[ItemData]) -> ItemData:
 	var liked: Array[ItemData] = available.filter(func(item: ItemData) -> bool: return item in species.favorites)
 	if not liked.is_empty() and randf() < 0.7:
 		return liked.pick_random()

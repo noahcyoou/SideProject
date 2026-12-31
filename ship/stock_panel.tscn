@@ -23,6 +23,7 @@ theme = ExtResource("2")
 
 [node name="Rows" type="VBoxContainer" parent="Panel"]
 layout_mode = 2
+theme_override_constants/separation = 2
 
 [node name="Title" type="Label" parent="Panel/Rows"]
 layout_mode = 2
@@ -61,6 +62,7 @@ horizontal_scroll_mode = 0
 [node name="Items" type="VBoxContainer" parent="Panel/Rows/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 2
 
 [node name="Hint" type="Label" parent="Panel/Rows"]
 modulate = Color(1, 1, 1, 0.6)

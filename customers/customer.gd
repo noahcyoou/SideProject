@@ -19,6 +19,8 @@ enum State { ARRIVING, LOOKING, IN_LINE, TALKING, LEAVING }
 var species: SpeciesData = null
 ## True when they came to ask you for something, not to buy.
 var is_asking: bool = false
+## True when they only look at things they accept to pay for.
+var is_sure_to_buy: bool = false
 ## What they took from the display case, or null, and the price they saw.
 var carrying: ItemData = null
 var price: int = 0
