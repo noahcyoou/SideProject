@@ -211,6 +211,9 @@ func find_free_spot() -> Marker2D:
 
 
 func _on_customer_finished_looking(customer: Customer) -> void:
+	# You closed at that very moment: they are already on their way out.
+	if not is_open:
+		return
 	if customer.is_asking:
 		add_to_line(customer)
 	elif for_sale.is_empty():
@@ -314,6 +317,8 @@ func serve() -> void:
 
 
 func _on_customer_gave_up(customer: Customer) -> void:
+	if not is_open:
+		return
 	line.erase(customer)
 	report.gave_up += 1
 	if customer.carrying != null:

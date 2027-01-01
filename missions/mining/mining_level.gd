@@ -381,6 +381,9 @@ func _on_player_died() -> void:
 	set_physics_process(false)
 	player.set_physics_process(false)
 	exit_zone.set_process_unhandled_input(false)
+	for room: MineRoom in rooms:
+		if room.chest != null:
+			room.chest.set_process_unhandled_input(false)
 	enemies.process_mode = Node.PROCESS_MODE_DISABLED
 	traps.process_mode = Node.PROCESS_MODE_DISABLED
 	hud.hide()

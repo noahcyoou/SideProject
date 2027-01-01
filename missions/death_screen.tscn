@@ -23,6 +23,8 @@ offset_bottom = 2000.0
 mouse_filter = 2
 color = Color(0.02, 0.01, 0.03, 0)
 
+[node name="Loot" type="Node2D" parent="."]
+
 [node name="Words" type="CanvasLayer" parent="."]
 layer = 3
 visible = false
@@ -34,22 +36,6 @@ offset_bottom = 120.0
 theme_override_colors/font_color = Color(0.85, 0.15, 0.2, 1)
 theme_override_font_sizes/font_size = 44
 text = "YOU DIED"
-horizontal_alignment = 1
-
-[node name="Lost" type="Label" parent="Words"]
-anchor_right = 1.0
-offset_left = 20.0
-offset_top = 140.0
-offset_right = -20.0
-offset_bottom = 180.0
-horizontal_alignment = 1
-autowrap_mode = 2
-
-[node name="Worth" type="Label" parent="Words"]
-anchor_right = 1.0
-offset_top = 185.0
-offset_bottom = 205.0
-theme_override_colors/font_color = Color(1, 0.6, 0.5, 1)
 horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="Words"]

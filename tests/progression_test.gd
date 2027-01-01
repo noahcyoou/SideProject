@@ -173,6 +173,25 @@ func check_customers() -> void:
 	await hold(KEY_A, 0.3)
 	check("You can move again after the report", player.position.x < before.x - 5.0)
 
+	# Close at the very moment someone finishes looking.
+	GameState.can_open_shop = true
+	await use_pad("CaseZone")
+	shop.change_amount(copper, 3)
+	panel.main_button.grab_focus()
+	await tap(KEY_ENTER)
+	await tap(KEY_E)
+	await wait_until(func() -> bool: return shop.customers.any(func(customer: Customer) -> bool: return customer.state == Customer.State.LOOKING))
+	for customer: Customer in shop.customers:
+		if customer.state == Customer.State.LOOKING:
+			customer.time_left = 0.0
+	await get_tree().physics_frame
+	shop.close()
+	await get_tree().physics_frame
+	check("Nobody joins the line of a closed shop", shop.line.is_empty())
+	shop.line.clear()
+	await wait(0.2)
+	await tap(KEY_ESCAPE)
+
 	# The day ends by itself while the stock window is open.
 	GameState.can_open_shop = true
 	await use_pad("CaseZone")

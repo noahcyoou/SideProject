@@ -118,6 +118,12 @@ func check_walking() -> void:
 	check("And they stop", enemy.process_mode == Node.PROCESS_MODE_DISABLED)
 	await wait(0.5)
 	await shot("cave_map")
+	var map: MineMap = scene().get_node("Hud/Map")
+	var seen: Dictionary[bool, bool] = {}
+	for i: int in 12:
+		seen[map.ship_shows] = true
+		await wait(0.1)
+	check("The ship on the map blinks", seen.size() == 2)
 
 
 func check_chest() -> void:

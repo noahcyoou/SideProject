@@ -1,14 +1,28 @@
 class_name MineMap
 extends Control
 ## The small map under your hearts. It shows the caves you saw,
-## and in grey the ones next to them.
+## and in grey the ones next to them. The little blinking ship marks the way home.
 
 const CELL: Vector2 = Vector2(17, 12)
 const RIGHT_EDGE: float = 630.0
 const TOP_EDGE: float = 34.0
+## One blink, in seconds: how long the ship shows, then how long it is gone.
+const BLINK_ON: float = 0.6
+const BLINK_OFF: float = 0.35
 
 var rooms: Array[MineRoom] = []
 var current: MineRoom = null
+var blink_time: float = 0.0
+var ship_shows: bool = true
+
+
+func _process(delta: float) -> void:
+	blink_time = fmod(blink_time + delta, BLINK_ON + BLINK_OFF)
+	var shows: bool = blink_time < BLINK_ON
+	# Only draw the map again when the ship appears or disappears.
+	if shows != ship_shows:
+		ship_shows = shows
+		queue_redraw()
 
 
 func show_rooms(all_rooms: Array[MineRoom], here: MineRoom) -> void:
@@ -45,8 +59,20 @@ func _draw() -> void:
 		elif room.visited:
 			color = Color(0.5, 0.75, 0.9) if room.steps > 0 else Color(0.4, 0.9, 0.5)
 		draw_rect(box, color)
+		if room.steps == 0 and ship_shows:
+			draw_ship(box.get_center())
 		if room.visited:
 			for side: Vector2i in room.doors:
 				draw_rect(Rect2(box.get_center() + Vector2(side) * CELL / 2.0 - Vector2(1.5, 1.5), Vector2(3, 3)), color)
 			if room.chest != null and not room.chest.is_empty:
 				draw_rect(Rect2(box.get_center() - Vector2(2, 2), Vector2(4, 4)), Color(1.0, 0.7, 0.1))
+
+
+## A tiny rocket: a pointed body with a fin on each side.
+func draw_ship(middle: Vector2) -> void:
+	var dark: Color = Color(0.05, 0.1, 0.15)
+	draw_rect(Rect2(middle + Vector2(-0.5, -4), Vector2(1, 1)), dark)
+	draw_rect(Rect2(middle + Vector2(-1.5, -3), Vector2(3, 5)), dark)
+	draw_rect(Rect2(middle + Vector2(-3.5, 0), Vector2(7, 2)), dark)
+	draw_rect(Rect2(middle + Vector2(-3.5, 2), Vector2(2, 1)), dark)
+	draw_rect(Rect2(middle + Vector2(1.5, 2), Vector2(2, 1)), dark)

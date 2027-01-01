@@ -69,8 +69,27 @@ func run() -> void:
 	check("You can't skip the death scene by accident", scene_path() == MINE_PATH)
 	await wait(3.5)
 	await shot("death_2")
-	var words: DeathScreen = scene().get_children().filter(func(node: Node) -> bool: return node is DeathScreen)[0]
-	check("It shows what you lost", words.lost_label.text.contains("Scrap iron x4") and words.worth_label.text.contains("20"))
+	var death: DeathScreen = scene().get_children().filter(func(node: Node) -> bool: return node is DeathScreen)[0]
+	var icons: Array[Node] = death.loot.get_children()
+	check("One icon for each material you lost", icons.size() == 4 and icons.all(func(icon: Sprite2D) -> bool: return icon.modulate == iron.color))
+	check("They popped out above you", icons.all(func(icon: Sprite2D) -> bool: return icon.position.y < -30.0 and icon.scale.x == 2.0))
+	var closest: float = INF
+	var different: bool = false
+	for amount: int in [4, 12, 30]:
+		for turn: int in 20:
+			var places: Array[Vector2] = death.random_places(amount)
+			different = different or places != death.random_places(amount)
+			for a: int in amount:
+				for b: int in a:
+					closest = minf(closest, places[a].distance_to(places[b]))
+	check("They land somewhere else every time", different)
+	check("Never on top of each other", closest > 14.0)
+	var covered: Callable = func(zone: InteractZone) -> bool: return zone.prompt_label.z_index < death.z_index and not zone.is_processing_unhandled_input()
+	var zones: Array[Node] = scene().get_children().filter(func(node: Node) -> bool: return node is InteractZone)
+	check("The darkness covers the pad and the chests", zones.size() >= 2 and zones.all(covered))
+	var height: float = icons[0].offset.y
+	await wait(0.25)
+	check("And they float", icons[0].offset.y != height)
 	await tap(KEY_E)
 	await wait(0.3)
 	check("You wake up on the ship", scene_path() == SHIP_PATH)
