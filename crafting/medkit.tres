@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://crafting/recipe_data.gd" id="1"]
+[ext_resource type="Script" path="res://items/item_data.gd" id="2"]
+[ext_resource type="Resource" path="res://items/copper.tres" id="3"]
+[ext_resource type="Resource" path="res://items/cryo_crystal.tres" id="4"]
+[ext_resource type="Texture2D" path="res://crafting/medkit.png" id="5"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Medkit"
+description = "Gives back 1 heart, once. Takes 1 place in your backpack."
+icon = ExtResource("5")
+is_used_up = true
+needed_level = 2
+price = 30
+materials = Dictionary[ExtResource("2"), int]({
+ExtResource("3"): 2,
+ExtResource("4"): 1
+})

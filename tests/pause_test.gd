@@ -41,6 +41,10 @@ func check_mine() -> void:
 	var room: MineRoom = level.rooms[1]
 	player.safe_time_left = 999.0
 	player.position = room.area().get_center() + Vector2(0, 40)
+	# The caves are random: no rock may stand in the way.
+	for rock: Rock in level.get_node("Rocks").get_children():
+		if rock.position.distance_to(player.position) < 60.0:
+			rock.queue_free()
 	await wait(1.2)
 	await tap(KEY_ESCAPE)
 	check("Esc pauses the game", menu().visible and get_tree().paused)

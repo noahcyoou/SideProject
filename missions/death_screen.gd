@@ -34,8 +34,8 @@ var can_continue: bool = false
 @onready var hint: Label = $Words/Hint
 
 
-## "lost" is what was in your backpack: material -> how many.
-func play(player: Player, lost: Dictionary[ItemData, int]) -> void:
+## "lost" is what was in your backpack: material -> how many. Your medkit is lost too.
+func play(player: Player, lost: Dictionary[ItemData, int], lost_medkit: bool = false) -> void:
 	position = player.position
 	# The darkness covers the mine and its texts (they are on 10), but not you.
 	z_index = 19
@@ -54,10 +54,11 @@ func play(player: Player, lost: Dictionary[ItemData, int]) -> void:
 	# A tween changes values smoothly over time. These four happen together.
 	var fall: Tween = create_tween().set_parallel()
 	fall.tween_property(player.get_node("Sprite2D"), "rotation", PI / 2.0, FALL_SECONDS).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	fall.tween_property(player.drill, "position", Vector2(16, 6), FALL_SECONDS)
+	var tool: Sprite2D = player.raygun if player.has_raygun_out else player.drill
+	fall.tween_property(tool, "position", Vector2(16, 6), FALL_SECONDS)
 	fall.tween_property(darkness, "color:a", 1.0, DARK_SECONDS)
 	fall.tween_property(camera, "offset", CAMERA_OFFSET, DARK_SECONDS).set_trans(Tween.TRANS_SINE)
-	pop_out(lost)
+	pop_out(lost, lost_medkit)
 	await fall.finished
 
 	# Then the words appear one after the other.
@@ -71,21 +72,28 @@ func play(player: Player, lost: Dictionary[ItemData, int]) -> void:
 
 
 ## One icon for each material you lost, flying out one after the other.
-func pop_out(lost: Dictionary[ItemData, int]) -> void:
-	var items: Array[ItemData] = []
+func pop_out(lost: Dictionary[ItemData, int], lost_medkit: bool) -> void:
+	var icons: Array[Sprite2D] = []
 	for item: ItemData in lost:
 		for n: int in lost[item]:
-			items.append(item)
-	items.shuffle()
-	var places: Array[Vector2] = random_places(items.size())
-	for i: int in items.size():
-		var icon: Sprite2D = Sprite2D.new()
-		icon.texture = ICON
-		icon.modulate = items[i].color
+			icons.append(make_icon(ICON, item.color))
+	if lost_medkit:
+		icons.append(make_icon(GameState.MEDKIT.icon, Color.WHITE))
+	icons.shuffle()
+	var places: Array[Vector2] = random_places(icons.size())
+	for i: int in icons.size():
+		var icon: Sprite2D = icons[i]
 		icon.scale = Vector2.ZERO
 		loot.add_child(icon)
-		var delay: float = FALL_SECONDS * 0.5 + ALL_OUT_SECONDS * i / items.size()
+		var delay: float = FALL_SECONDS * 0.5 + ALL_OUT_SECONDS * i / icons.size()
 		pop_icon(icon, places[i], delay)
+
+
+func make_icon(texture: Texture2D, color: Color) -> Sprite2D:
+	var icon: Sprite2D = Sprite2D.new()
+	icon.texture = texture
+	icon.modulate = color
+	return icon
 
 
 ## Random spots above you that don't touch each other.

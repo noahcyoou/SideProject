@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3 uid="uid://b1b7q7bou6sq4"]
+[gd_scene load_steps=7 format=3 uid="uid://b1b7q7bou6sq4"]
 
 [ext_resource type="Script" path="res://player/player.gd" id="1"]
 [ext_resource type="Texture2D" path="res://player/player.png" id="2"]
 [ext_resource type="Texture2D" path="res://player/drill.png" id="3"]
+[ext_resource type="Texture2D" path="res://crafting/raygun.png" id="4"]
 
 [sub_resource type="RectangleShape2D" id="Shape"]
 size = Vector2(12, 12)
@@ -21,6 +22,10 @@ texture = ExtResource("2")
 position = Vector2(0, 8)
 rotation = 1.5707964
 texture = ExtResource("3")
+
+[node name="Raygun" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("4")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("Shape")

@@ -8,6 +8,7 @@ const STONE_SCENE: PackedScene = preload("res://enemies/stone.tscn")
 const BOULDER_SCENE: PackedScene = preload("res://enemies/boulder.tscn")
 const SMALL_BOULDER_SCENE: PackedScene = preload("res://enemies/small_boulder.tscn")
 const HELPER_SCENE: PackedScene = preload("res://enemies/rock_mite.tscn")
+const BOLT_SCENE: PackedScene = preload("res://player/ray_bolt.tscn")
 const PICKUP_SCENE: PackedScene = preload("res://items/pickup.tscn")
 const CHEST_SCENE: PackedScene = preload("res://missions/mining/chest.tscn")
 const TELEPORTER_SCENE: PackedScene = preload("res://missions/mining/teleporter.tscn")
@@ -93,6 +94,7 @@ func _ready() -> void:
 	player.position = tile_center(Vector2i(20, 12))
 	exit_zone.used.connect(_on_exit_used)
 	player.died.connect(_on_player_died)
+	player.shot_ray.connect(add_ray)
 	hud.follow_health(player)
 	enter_room(rooms[0], true)
 
@@ -233,8 +235,8 @@ func add_boss(room: MineRoom, empty: Array[Vector2i]) -> void:
 			best = tile
 			best_distance = distance
 	var boss: BoulderBoss = add_enemy(boss_scene, tile_center(room.first_tile() + best))
-	boss.health = boss_health
-	boss.full_health = boss_health
+	boss.health = boss_health * GameState.enemy_health()
+	boss.full_health = boss.health
 	boss.threw_boulder.connect(add_boulder)
 	boss.threw_small_boulder.connect(add_small_boulder)
 	boss.called_helpers.connect(_on_boss_called_helpers.bind(room))
@@ -342,6 +344,7 @@ func add_enemy(enemy_scene: PackedScene, where: Vector2) -> Enemy:
 	if enemy is MoleMiner:
 		enemy.threw_stone.connect(add_stone)
 	enemies.add_child(enemy)
+	enemy.grow_stronger()
 	return enemy
 
 
@@ -359,6 +362,24 @@ func add_stone(where: Vector2, direction: Vector2, damage: int, scene: PackedSce
 	stone.direction = direction
 	stone.damage = damage
 	add_child(stone)
+
+
+## The first raygun shoots bolts. From Mk 2 it fires a beam, and the Mk 3 beam goes through enemies.
+func add_ray(where: Vector2, direction: Vector2, power: float) -> void:
+	var version: int = GameState.upgrade_version(GameState.RAYGUN_POWER)
+	if version > 0:
+		var beam: RayBeam = RayBeam.new()
+		beam.position = where
+		beam.direction = direction
+		beam.power = power
+		beam.pierces = version > 1
+		add_child(beam)
+		return
+	var bolt: RayBolt = BOLT_SCENE.instantiate()
+	bolt.position = where
+	bolt.direction = direction
+	bolt.power = power
+	add_child(bolt)
 
 
 func add_rock(tile: Vector2i, item: ItemData, breakable: bool) -> void:
@@ -400,10 +421,10 @@ func leave_room(room: MineRoom) -> void:
 	remove_stones()
 
 
-## Nothing that was thrown stays in the air.
+## Nothing that was thrown or shot stays in the air.
 func remove_stones() -> void:
 	for node: Node in get_children():
-		if node is Stone:
+		if node is Stone or node is RayBolt or node is RayBeam:
 			node.queue_free()
 
 
@@ -510,6 +531,7 @@ func _on_player_died() -> void:
 	pause_menu.can_open = false
 	# Copy the backpack first: failing the mission empties it.
 	var lost: Dictionary[ItemData, int] = GameState.backpack.duplicate()
+	var had_medkit: bool = GameState.owns(GameState.MEDKIT)
 	GameState.fail_mission()
 	# The mine stands still while you watch the death scene.
 	set_physics_process(false)
@@ -526,6 +548,6 @@ func _on_player_died() -> void:
 
 	var death_screen: DeathScreen = DEATH_SCENE.instantiate()
 	add_child(death_screen)
-	death_screen.play(player, lost)
+	death_screen.play(player, lost, had_medkit)
 	await death_screen.finished
 	get_tree().change_scene_to_file("res://ship/ship.tscn")

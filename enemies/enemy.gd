@@ -59,6 +59,14 @@ func _physics_process(delta: float) -> void:
 		position = position.clamp(home.position, home.end)
 
 
+## The better your raygun, the stronger they are. The mine calls this for each enemy.
+func grow_stronger() -> void:
+	health *= GameState.enemy_health()
+	full_health = health
+	chase_speed *= GameState.enemy_speed()
+	damage = roundi(damage * GameState.enemy_damage())
+
+
 ## You left: it goes back to its place and gets its health back.
 func recover() -> void:
 	health = full_health

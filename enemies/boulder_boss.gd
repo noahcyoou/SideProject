@@ -55,6 +55,11 @@ func _ready() -> void:
 	look(Vector2.DOWN)
 
 
+func grow_stronger() -> void:
+	super()
+	small_damage = roundi(small_damage * GameState.enemy_damage())
+
+
 func think(player: Player, delta: float) -> void:
 	if player == null:
 		return

@@ -168,6 +168,22 @@ text = "Hold Space"
 layout_mode = 2
 text = "Mine and fight"
 
+[node name="SwitchKeys" type="Label" parent="Panel/Columns/Pages/Controls"]
+layout_mode = 2
+text = "Q"
+
+[node name="Switch" type="Label" parent="Panel/Columns/Pages/Controls"]
+layout_mode = 2
+text = "Drill or raygun, once you craft one"
+
+[node name="MedkitKeys" type="Label" parent="Panel/Columns/Pages/Controls"]
+layout_mode = 2
+text = "Hold F"
+
+[node name="Medkit" type="Label" parent="Panel/Columns/Pages/Controls"]
+layout_mode = 2
+text = "Stand still and use your medkit"
+
 [node name="UseKeys" type="Label" parent="Panel/Columns/Pages/Controls"]
 layout_mode = 2
 text = "E"

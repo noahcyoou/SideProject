@@ -8,6 +8,7 @@ const HEARTS_RIGHT_EDGE: float = 630.0
 @onready var money_label: Label = $Money
 @onready var backpack_label: Label = $Backpack
 @onready var hint_label: Label = $Hint
+@onready var tool_bar: ToolBar = $ToolBar
 @onready var hearts: TextureRect = $Hearts
 @onready var lost_hearts: TextureRect = $LostHearts
 
@@ -22,7 +23,7 @@ func refresh() -> void:
 	money_label.text = "Day %d   Level %d   XP %d/%d   Money: %d" % [GameState.day, GameState.level, GameState.xp, GameState.xp_for_next_level(), GameState.money]
 	if GameState.is_rested:
 		money_label.text += "   Rested"
-	var text: String = "Backpack: %d/%d" % [GameState.backpack_count(), GameState.backpack_size()]
+	var text: String = "Backpack: %d/%d" % [GameState.places_used(), GameState.backpack_size()]
 	if GameState.is_backpack_full():
 		text += "  FULL: return to the ship"
 	if GameState.current_mission != null:
@@ -32,10 +33,11 @@ func refresh() -> void:
 	backpack_label.text = text
 
 
-## Missions call this to show the hearts. The ship doesn't need them.
+## Missions call this to show the hearts and the tools. The ship doesn't need them.
 func follow_health(player: Player) -> void:
 	player.health_changed.connect(show_health.bind(player))
 	show_health(player)
+	tool_bar.player = player
 
 
 func show_health(player: Player) -> void:

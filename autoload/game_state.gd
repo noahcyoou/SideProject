@@ -15,7 +15,22 @@ const SUIT: UpgradeData = preload("res://upgrades/suit.tres")
 const BOOTS: UpgradeData = preload("res://upgrades/boots.tres")
 const BACKPACK: UpgradeData = preload("res://upgrades/backpack.tres")
 const DISPLAY_CASE: UpgradeData = preload("res://upgrades/display_case.tres")
-const ALL_UPGRADES: Array[UpgradeData] = [DRILL_POWER, DRILL_SPEED, SUIT, BOOTS, BACKPACK, DISPLAY_CASE]
+## Only for sale once you have crafted the raygun.
+const RAYGUN_POWER: UpgradeData = preload("res://upgrades/raygun_power.tres")
+const ALL_UPGRADES: Array[UpgradeData] = [DRILL_POWER, DRILL_SPEED, RAYGUN_POWER, SUIT, BOOTS, BACKPACK, DISPLAY_CASE]
+
+const RAYGUN: RecipeData = preload("res://crafting/raygun.tres")
+const MEDKIT: RecipeData = preload("res://crafting/medkit.tres")
+const ALL_RECIPES: Array[RecipeData] = [RAYGUN, MEDKIT]
+
+## Enemies grow with your raygun. 0.1 means 10% more, as soon as you own one...
+const ENEMY_HEALTH_START: float = 0.1
+const ENEMY_SPEED_START: float = 0.05
+## ...then this much more for each small step you buy...
+const ENEMY_HEALTH_STEP: float = 0.04
+const ENEMY_SPEED_STEP: float = 0.01
+## ...and their hits hurt this much more with each new version.
+const ENEMY_DAMAGE_VERSION: float = 0.25
 
 ## "user://" is a folder Godot keeps for each game, outside the project.
 var save_path: String = "user://save.json"
@@ -35,6 +50,8 @@ var prices: Dictionary[ItemData, int] = {}
 var requests: Array[CustomerRequest] = []
 ## Upgrade -> how many steps you bought. You never lose these.
 var upgrades: Dictionary[UpgradeData, int] = {}
+## What you crafted and still have.
+var crafted: Array[RecipeData] = []
 
 ## You can open the shop, and sleep, once after each mission.
 var can_open_shop: bool = false
@@ -48,7 +65,7 @@ var mission_report: String = ""
 
 # --- Materials ---
 
-## How many places are used. Rare materials take no room.
+## How many materials you carry. Rare ones take no room, so they are not counted.
 func backpack_count() -> int:
 	var total: int = 0
 	for item: ItemData in backpack:
@@ -57,12 +74,17 @@ func backpack_count() -> int:
 	return total
 
 
+## Materials, plus the things you crafted that travel in your backpack.
+func places_used() -> int:
+	return backpack_count() + crafted.filter(func(recipe: RecipeData) -> bool: return recipe.is_used_up).size()
+
+
 func backpack_size() -> int:
 	return int(value_of(BACKPACK))
 
 
 func is_backpack_full() -> bool:
-	return backpack_count() >= backpack_size()
+	return places_used() >= backpack_size()
 
 
 ## Returns false when there is no room left.
@@ -122,10 +144,15 @@ func value_of(upgrade: UpgradeData) -> float:
 	return upgrade.values[upgrade_step(upgrade)]
 
 
+## You can't improve a raygun you don't have.
+func is_for_sale(upgrade: UpgradeData) -> bool:
+	return upgrade != RAYGUN_POWER or owns(RAYGUN)
+
+
 ## Pays for the next step. Returns false when something is missing.
 func buy_upgrade(upgrade: UpgradeData) -> bool:
 	var step: int = upgrade_step(upgrade)
-	if step >= upgrade.max_steps() or level < upgrade.needed_level(step) or money < upgrade.price(step):
+	if not is_for_sale(upgrade) or step >= upgrade.max_steps() or level < upgrade.needed_level(step) or money < upgrade.price(step):
 		return false
 	if not remove_from_storage(upgrade.material(step), upgrade.material_amount(step)):
 		return false
@@ -133,6 +160,50 @@ func buy_upgrade(upgrade: UpgradeData) -> bool:
 	upgrades[upgrade] = step + 1
 	changed.emit()
 	return true
+
+
+# --- Crafting ---
+
+func owns(recipe: RecipeData) -> bool:
+	return recipe in crafted
+
+
+## Pays for the recipe and gives you the thing. Returns false when something is missing.
+func craft(recipe: RecipeData) -> bool:
+	if owns(recipe) or level < recipe.needed_level or money < recipe.price:
+		return false
+	# Check everything first, so you never pay half of it.
+	for item: ItemData in recipe.materials:
+		if storage.get(item, 0) < recipe.materials[item]:
+			return false
+	for item: ItemData in recipe.materials:
+		remove_from_storage(item, recipe.materials[item])
+	money -= recipe.price
+	crafted.append(recipe)
+	changed.emit()
+	return true
+
+
+## You used it, so it is gone.
+func use_up(recipe: RecipeData) -> void:
+	crafted.erase(recipe)
+	changed.emit()
+
+
+# --- Enemies ---
+
+# 1 is normal. 1.1 is 10% more.
+
+func enemy_health() -> float:
+	return 1.0 + ENEMY_HEALTH_START + ENEMY_HEALTH_STEP * upgrade_step(RAYGUN_POWER) if owns(RAYGUN) else 1.0
+
+
+func enemy_speed() -> float:
+	return 1.0 + ENEMY_SPEED_START + ENEMY_SPEED_STEP * upgrade_step(RAYGUN_POWER) if owns(RAYGUN) else 1.0
+
+
+func enemy_damage() -> float:
+	return 1.0 + ENEMY_DAMAGE_VERSION * upgrade_version(RAYGUN_POWER) if owns(RAYGUN) else 1.0
 
 
 # --- Requests ---
@@ -192,8 +263,16 @@ func fail_mission(what_happened: String = "You died") -> void:
 	for amount: int in backpack.values():
 		lost += amount
 	backpack.clear()
+	var losses: Array[String] = []
 	if lost > 0:
-		what_happened += " and lost %d %s" % [lost, "material" if lost == 1 else "materials"]
+		losses.append("%d %s" % [lost, "material" if lost == 1 else "materials"])
+	# What you crafted to use once was in your backpack too. Your weapons stay.
+	for recipe: RecipeData in crafted.duplicate():
+		if recipe.is_used_up:
+			crafted.erase(recipe)
+			losses.append("your " + recipe.display_name.to_lower())
+	if not losses.is_empty():
+		what_happened += " and lost " + " and ".join(losses)
 	mission_report = what_happened + ". You are back on your ship."
 	is_rested = false
 	current_mission = null
@@ -295,6 +374,7 @@ func to_data() -> Dictionary:
 		"prices": items_to_data(prices),
 		"requests": request_list,
 		"upgrades": upgrade_levels,
+		"crafted": crafted.map(func(recipe: RecipeData) -> String: return recipe.resource_path),
 		"can_open_shop": can_open_shop,
 		"can_sleep": can_sleep,
 		"is_rested": is_rested,
@@ -318,6 +398,12 @@ func from_data(data: Dictionary) -> void:
 	for upgrade: UpgradeData in ALL_UPGRADES:
 		if upgrade_levels.has(upgrade.resource_path):
 			upgrades[upgrade] = int(upgrade_levels[upgrade.resource_path])
+
+	crafted.clear()
+	var crafted_paths: Array = data.get("crafted", [])
+	for recipe: RecipeData in ALL_RECIPES:
+		if recipe.resource_path in crafted_paths:
+			crafted.append(recipe)
 
 	requests.clear()
 	for entry: Dictionary in data.get("requests", []):

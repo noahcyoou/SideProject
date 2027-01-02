@@ -34,7 +34,7 @@ Done when: earnings and XP unlock a new weapon or upgrade.
 - [x] B. Alien customers who react to the prices you set, with a display case, a line at the register, a sun for the time and a closing report
 - [x] C. Bulletin board and customer requests
 - [x] D. XP, levels and sleeping
-- [ ] E. Crafting recipes
+- [x] E. Crafting at the weaponsmith: a raygun (kept forever) and a medkit (one use, lost when you die). The raygun has 5-step upgrades: Mk 2 is a steel hand with a red beam, Mk 3 goes through enemies. Enemies get a bit stronger with each step. Recipes are placeholders
 - [x] F. Market with three upgrade shops: weaponsmith, armourer, shipyard (open during the same 3 minutes as your shop). Five small steps give the next version of your gear
 - [ ] G. You: design species and items, draw the shops, set up recipes
 

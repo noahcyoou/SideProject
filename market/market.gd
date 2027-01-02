@@ -1,6 +1,6 @@
 class_name Market
 extends Node2D
-## The market: three shops where you improve your gear.
+## The market: three shops where you improve your gear. The weaponsmith also crafts new things.
 ## It is a second room of the ship scene, so your own shop keeps running.
 
 ## Sent when you walk back to your ship.
@@ -9,6 +9,8 @@ signal left
 @export var weaponsmith_upgrades: Array[UpgradeData] = []
 @export var armourer_upgrades: Array[UpgradeData] = []
 @export var shipyard_upgrades: Array[UpgradeData] = []
+## What the weaponsmith can make for you.
+@export var recipes: Array[RecipeData] = []
 
 var shop: Shop = null
 
@@ -24,7 +26,7 @@ var shop: Shop = null
 
 
 func _ready() -> void:
-	weaponsmith_zone.used.connect(open_shop.bind("WEAPONSMITH", weaponsmith_upgrades))
+	weaponsmith_zone.used.connect(open_shop.bind("WEAPONSMITH", weaponsmith_upgrades, recipes))
 	armourer_zone.used.connect(open_shop.bind("ARMOURER", armourer_upgrades))
 	shipyard_zone.used.connect(open_shop.bind("SHIPYARD", shipyard_upgrades))
 	exit_zone.used.connect(left.emit)
@@ -45,9 +47,9 @@ func _process(_delta: float) -> void:
 	register_label.modulate = Color(1.0, 0.8, 0.35) if waiting > 0 else Color(1.0, 1.0, 1.0, 0.6)
 
 
-func open_shop(title: String, upgrades: Array[UpgradeData]) -> void:
+func open_shop(title: String, upgrades: Array[UpgradeData], shop_recipes: Array[RecipeData] = []) -> void:
 	set_active(false)
-	upgrade_panel.open(title, upgrades, shop)
+	upgrade_panel.open(title, upgrades, shop, shop_recipes)
 
 
 func close_shop() -> void:

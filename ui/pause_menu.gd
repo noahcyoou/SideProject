@@ -89,7 +89,9 @@ func open() -> void:
 	# because its process mode is "Always".
 	get_tree().paused = true
 	old_focus = get_viewport().gui_get_focus_owner()
-	fill_list(backpack_list, "Backpack %d/%d" % [GameState.backpack_count(), GameState.backpack_size()], GameState.backpack)
+	fill_list(backpack_list, "Backpack %d/%d" % [GameState.places_used(), GameState.backpack_size()], GameState.backpack)
+	if GameState.owns(GameState.MEDKIT):
+		add_text(backpack_list, "+ Medkit: hold F to use it", GREEN)
 	fill_list(ship_list, "Safe on your ship", GameState.storage)
 	fill_gear()
 	fill_mission()
@@ -149,6 +151,8 @@ func fill_list(list: VBoxContainer, title: String, items: Dictionary[ItemData, i
 func fill_gear() -> void:
 	clear(gear_page)
 	for upgrade: UpgradeData in GameState.ALL_UPGRADES:
+		if not GameState.is_for_sale(upgrade):
+			continue
 		var step: int = GameState.upgrade_step(upgrade)
 		var version: int = GameState.upgrade_version(upgrade)
 		add_text(gear_page, "%s    %s: %s" % [upgrade.names[version], upgrade.effect, UpgradeData.pretty(upgrade.values[step])])
