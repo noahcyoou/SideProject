@@ -62,6 +62,7 @@ var camera_tween: Tween = null
 @onready var traps: Node2D = $Traps
 @onready var hud: CanvasLayer = $Hud
 @onready var map: MineMap = $Hud/Map
+@onready var pause_menu: PauseMenu = $PauseMenu
 @onready var player: Player = $Player
 @onready var exit_zone: InteractZone = $ExitZone
 @onready var floor_rect: ColorRect = $Floor
@@ -377,9 +378,11 @@ func enter_room(room: MineRoom, at_once: bool = false) -> void:
 	current_room = room
 	room.visited = true
 	map.show_rooms(rooms, room)
+	pause_menu.map.show_rooms(rooms, room)
 	move_camera(room.area(), 0.0 if at_once else CAMERA_SECONDS)
 
-	await get_tree().create_timer(WAKE_SECONDS).timeout
+	# "false" makes this moment wait too when you pause the game.
+	await get_tree().create_timer(WAKE_SECONDS, false).timeout
 	# You may have left already.
 	if current_room == room:
 		for enemy: Enemy in room.enemies:
@@ -485,6 +488,7 @@ func _on_exit_used() -> void:
 
 ## A light beam takes you away, then the trip ends like at the ship.
 func teleport_home(teleporter: InteractZone) -> void:
+	pause_menu.can_open = false
 	# Only once, and you can't walk away.
 	teleporter.set_process_unhandled_input(false)
 	player.set_physics_process(false)
@@ -503,6 +507,7 @@ func teleport_home(teleporter: InteractZone) -> void:
 
 
 func _on_player_died() -> void:
+	pause_menu.can_open = false
 	# Copy the backpack first: failing the mission empties it.
 	var lost: Dictionary[ItemData, int] = GameState.backpack.duplicate()
 	GameState.fail_mission()

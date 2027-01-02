@@ -167,9 +167,7 @@ func finish_mission() -> void:
 
 	if current_mission != null:
 		if found >= current_mission.goal:
-			var earned: int = current_mission.xp
-			if is_rested:
-				earned = roundi(earned * RESTED_BONUS)
+			var earned: int = mission_xp(current_mission)
 			mission_report = "Mission complete! +%d XP" % earned
 			if add_xp(earned):
 				mission_report += "   LEVEL UP! You are level %d" % level
@@ -183,13 +181,20 @@ func finish_mission() -> void:
 	changed.emit()
 
 
-## You died: you lose everything you were carrying. What is on your ship is safe.
-func fail_mission() -> void:
+## The XP you get for this mission. A good sleep gives more.
+func mission_xp(mission: MissionData) -> int:
+	return roundi(mission.xp * RESTED_BONUS) if is_rested else mission.xp
+
+
+## You died, or gave up: you lose everything you were carrying. What is on your ship is safe.
+func fail_mission(what_happened: String = "You died") -> void:
 	var lost: int = 0
 	for amount: int in backpack.values():
 		lost += amount
 	backpack.clear()
-	mission_report = "You died and lost %d materials. You are back on your ship." % lost if lost > 0 else "You died. You are back on your ship."
+	if lost > 0:
+		what_happened += " and lost %d %s" % [lost, "material" if lost == 1 else "materials"]
+	mission_report = what_happened + ". You are back on your ship."
 	is_rested = false
 	current_mission = null
 	can_open_shop = true

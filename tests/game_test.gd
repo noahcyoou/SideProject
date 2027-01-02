@@ -12,6 +12,9 @@ var shots_folder: String = ""
 func _ready() -> void:
 	# Never touch the real save: each test uses its own file.
 	GameState.save_path = "user://test_save_%d.json" % OS.get_process_id()
+	Settings.path = "user://test_settings_%d.cfg" % OS.get_process_id()
+	# You can use other windows while a test runs.
+	Settings.pause_when_away = false
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--shots="):
 			shots_folder = argument.trim_prefix("--shots=")
@@ -26,6 +29,8 @@ func leave_scene() -> void:
 	for ending: String in ["", ".tmp", ".broken"]:
 		if FileAccess.file_exists(GameState.save_path + ending):
 			DirAccess.remove_absolute(GameState.save_path + ending)
+	if FileAccess.file_exists(Settings.path):
+		DirAccess.remove_absolute(Settings.path)
 	print("RESULT: ", "ALL PASSED" if failures == 0 else "%d FAILED" % failures)
 	get_tree().quit(failures)
 

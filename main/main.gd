@@ -11,6 +11,7 @@ var asked_to_erase: bool = false
 # Godot calls _ready() once, when this node and its children are ready.
 func _ready() -> void:
 	label.text = "I love Bacon"
+	Settings.load_and_apply()
 	continue_button.pressed.connect(_on_continue_pressed)
 	new_game_button.pressed.connect(_on_new_game_pressed)
 	show_buttons()

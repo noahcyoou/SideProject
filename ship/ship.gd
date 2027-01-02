@@ -8,6 +8,7 @@ extends Node2D
 @onready var bed_zone: InteractZone = $BedZone
 @onready var market_zone: InteractZone = $MarketZone
 @onready var shop: Shop = $Shop
+@onready var pause_menu: PauseMenu = $PauseMenu
 @onready var market: Market = $Market
 @onready var stock_panel: CanvasLayer = $StockPanel
 @onready var board_panel: CanvasLayer = $BoardPanel
@@ -28,6 +29,7 @@ func _ready() -> void:
 	bed_zone.used.connect(_on_bed_used)
 	market_zone.used.connect(enter_market)
 	market.setup(shop)
+	pause_menu.shop = shop
 	market.left.connect(leave_market)
 	shop.hours_ended.connect(_on_hours_ended)
 	shop.message.connect(show_message)

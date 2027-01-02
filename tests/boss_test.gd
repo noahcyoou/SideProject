@@ -224,6 +224,8 @@ func check_reward() -> void:
 
 func check_boulder() -> void:
 	var level: Node = scene()
+	# Each mine is random: no rock may stand between the boulder and the player.
+	remove_rocks()
 	player().position = last_room().area().get_center() + Vector2(0, 90)
 	boss().position = last_room().area().get_center() - Vector2(0, 60)
 	await remove_helpers()

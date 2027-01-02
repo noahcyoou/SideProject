@@ -49,6 +49,7 @@ Done when: a full mini dungeon is fun to replay.
 - [x] E. Mini boss in the last cave: throws four sprays of boulders, then shows the weak spot on its back. Small enemies help it. It drops a rare material
 - [x] F. Teleporter: it appears when you beat the boss, and takes you back to the ship with your loot
 - [ ] G. You: enemy designs and art, some rooms, playtest
+- [x] H. Pause menu (Esc): inventory, gear, mission, map, controls, settings, give up and quit. A blinking dot on the map shows the cave you are in
 
 ## Phase 4: Other perspectives
 
