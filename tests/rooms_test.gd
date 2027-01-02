@@ -60,7 +60,10 @@ func check_mission(file: String) -> void:
 			else:
 				walls_closed = walls_closed and rock_at.has(place) and not rock_at[place]
 		var least: int = 0 if room.steps == 0 else mission.enemies_per_room.x
-		var most: int = 0 if room.steps == 0 else mission.enemies_per_room.y + 1
+		var most: int = 0 if room.steps == 0 else mission.enemies_per_room.y
+		if room.is_last: # The boss and its helpers.
+			least = mission.boss_helpers + 1
+			most = least
 		if room.enemies.size() < least or room.enemies.size() > most:
 			right_amount = false
 		for enemy: Enemy in room.enemies:
@@ -140,19 +143,23 @@ func check_chest() -> void:
 	await shot("chest_locked")
 	player.health = 4
 	for enemy: Enemy in room.enemies.duplicate():
-		enemy.drop_chance = 0.0
+		if enemy is BoulderBoss:
+			enemy.change_state(BoulderBoss.State.TIRED, 9.0, Color.WHITE)
+			player.position = enemy.position - enemy.facing * 34.0
 		enemy.hit(Vector2.RIGHT, 999.0)
+	player.position = room.chest.position
 	await wait(0.5)
 	check("Beating them all unlocks it", not room.chest.is_locked)
 	check("And gives you one heart back", player.health == 6)
 	await tap(KEY_E)
 	await wait(0.1)
-	var found: Array[Node] = level.get_children().filter(func(node: Node) -> bool: return node is Pickup)
+	var is_loot: Callable = func(node: Node) -> bool: return node is Pickup and node.item.takes_room
+	var found: Array[Node] = level.get_children().filter(is_loot)
 	check("It gives five materials", found.size() + GameState.backpack_count() == 5 and room.chest.is_empty)
 	await shot("chest_open")
 	await tap(KEY_E)
 	await wait(0.1)
-	found = level.get_children().filter(func(node: Node) -> bool: return node is Pickup)
+	found = level.get_children().filter(is_loot)
 	check("Only once", found.size() + GameState.backpack_count() == 5)
 
 

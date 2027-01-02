@@ -14,18 +14,15 @@ enum State { WALKING, WARNING, TIRED }
 @export var tired_seconds: float = 0.9
 ## It keeps coming for this long after it loses sight of you.
 @export var memory_seconds: float = 4.0
-@export var seconds_per_rock: float = 0.3
 
 var state: State = State.WALKING
 var time_left: float = 0.0
 var slash_direction: Vector2 = Vector2.DOWN
 var angry_left: float = 0.0
-var smash_wait: float = 0.0
 
 
 func think(player: Player, delta: float) -> void:
 	time_left -= delta
-	smash_wait -= delta
 	match state:
 		State.WALKING:
 			walk(player, delta)
@@ -54,19 +51,7 @@ func walk(player: Player, delta: float) -> void:
 		velocity = Vector2.ZERO
 		return
 	velocity = position.direction_to(player.position) * chase_speed
-	smash_rocks()
-
-
-## Breaks the rocks it bumped into, one at a time.
-func smash_rocks() -> void:
-	if smash_wait > 0.0:
-		return
-	for i: int in get_slide_collision_count():
-		var rock: Rock = get_slide_collision(i).get_collider() as Rock
-		if rock != null and rock.breakable:
-			rock.smash()
-			smash_wait = seconds_per_rock
-			return
+	smash_rocks(delta)
 
 
 func recover() -> void:

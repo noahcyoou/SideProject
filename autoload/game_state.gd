@@ -48,10 +48,12 @@ var mission_report: String = ""
 
 # --- Materials ---
 
+## How many places are used. Rare materials take no room.
 func backpack_count() -> int:
 	var total: int = 0
-	for amount: int in backpack.values():
-		total += amount
+	for item: ItemData in backpack:
+		if item.takes_room:
+			total += backpack[item]
 	return total
 
 
@@ -65,7 +67,7 @@ func is_backpack_full() -> bool:
 
 ## Returns false when there is no room left.
 func add_to_backpack(item: ItemData) -> bool:
-	if is_backpack_full():
+	if item.takes_room and is_backpack_full():
 		return false
 	backpack[item] = backpack.get(item, 0) + 1
 	changed.emit()
@@ -183,7 +185,9 @@ func finish_mission() -> void:
 
 ## You died: you lose everything you were carrying. What is on your ship is safe.
 func fail_mission() -> void:
-	var lost: int = backpack_count()
+	var lost: int = 0
+	for amount: int in backpack.values():
+		lost += amount
 	backpack.clear()
 	mission_report = "You died and lost %d materials. You are back on your ship." % lost if lost > 0 else "You died. You are back on your ship."
 	is_rested = false

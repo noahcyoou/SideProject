@@ -14,3 +14,5 @@ extends Resource
 @export_range(0.0, 1.0) var min_depth: float = 0.0
 ## How common it is. 10 appears twice as often as 5.
 @export var weight: float = 10.0
+## Rare materials take no room, so a full backpack never makes you leave one behind.
+@export var takes_room: bool = true

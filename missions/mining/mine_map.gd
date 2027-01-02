@@ -1,7 +1,7 @@
 class_name MineMap
 extends Control
 ## The small map under your hearts. It shows the caves you saw,
-## and in grey the ones next to them. The little blinking ship marks the way home.
+## in grey the ones next to them, and in red the cave of the boss. The little blinking ship marks the way home.
 
 const CELL: Vector2 = Vector2(17, 12)
 const RIGHT_EDGE: float = 630.0
@@ -54,9 +54,11 @@ func _draw() -> void:
 			continue
 		var box: Rect2 = Rect2(corner + Vector2(room.cell - least) * CELL, CELL - Vector2(3, 3))
 		var color: Color = Color(0.3, 0.3, 0.36)
+		if room.is_last and not room.is_cleared:
+			color = Color(0.75, 0.15, 0.2) # The boss is in there.
 		if room == current:
 			color = Color.WHITE
-		elif room.visited:
+		elif room.visited and (room.is_cleared or not room.is_last):
 			color = Color(0.5, 0.75, 0.9) if room.steps > 0 else Color(0.4, 0.9, 0.5)
 		draw_rect(box, color)
 		if room.steps == 0 and ship_shows:

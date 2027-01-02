@@ -46,8 +46,8 @@ Done when: a full mini dungeon is fun to replay.
 - [x] B. First weapon (the drill) and first enemy, with loot
 - [x] C. Three dangerous enemies: a thrower, a jumper and a close fighter. More open mines
 - [x] D. Mini dungeons made of rooms: caves with obstacles, traps, locked chests and a map
-- [ ] E. Mini boss and rare materials
-- [ ] F. Teleporter
+- [x] E. Mini boss in the last cave: throws four sprays of boulders, then shows the weak spot on its back. Small enemies help it. It drops a rare material
+- [x] F. Teleporter: it appears when you beat the boss, and takes you back to the ship with your loot
 - [ ] G. You: enemy designs and art, some rooms, playtest
 
 ## Phase 4: Other perspectives

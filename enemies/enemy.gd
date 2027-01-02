@@ -25,6 +25,8 @@ const TIRED_COLOR: Color = Color(0.6, 0.65, 0.8)
 @export var sight: float = 260.0
 ## How hard your drill pushes it back.
 @export var push: float = 30.0
+## For the strong ones: the time they need to break one rock.
+@export var seconds_per_rock: float = 0.3
 
 ## The part of the mine it never leaves. An empty rectangle means anywhere.
 var home: Rect2 = Rect2()
@@ -34,6 +36,7 @@ var time_until_turn: float = 0.0
 var knockback: Vector2 = Vector2.ZERO
 var full_health: float = 0.0
 var start_position: Vector2 = Vector2.ZERO
+var smash_wait: float = 0.0
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var sight_ray: RayCast2D = $SightRay
@@ -85,6 +88,19 @@ func chase(target: Vector2) -> void:
 			velocity.y = signf(offset.y) * chase_speed
 		elif absf(direction.y) > absf(direction.x) and absf(offset.x) > 0.5:
 			velocity.x = signf(offset.x) * chase_speed
+
+
+## Breaks the rocks it bumped into, one at a time.
+func smash_rocks(delta: float) -> void:
+	smash_wait -= delta
+	if smash_wait > 0.0:
+		return
+	for i: int in get_slide_collision_count():
+		var rock: Rock = get_slide_collision(i).get_collider() as Rock
+		if rock != null and rock.breakable:
+			rock.smash()
+			smash_wait = seconds_per_rock
+			return
 
 
 func wander(delta: float) -> void:

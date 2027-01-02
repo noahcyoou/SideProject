@@ -5,8 +5,12 @@ extends Node2D
 const ROCK_SCENE: PackedScene = preload("res://missions/mining/rock.tscn")
 const LEAPER_SCENE: PackedScene = preload("res://enemies/leaper.tscn")
 const STONE_SCENE: PackedScene = preload("res://enemies/stone.tscn")
+const BOULDER_SCENE: PackedScene = preload("res://enemies/boulder.tscn")
+const SMALL_BOULDER_SCENE: PackedScene = preload("res://enemies/small_boulder.tscn")
+const HELPER_SCENE: PackedScene = preload("res://enemies/rock_mite.tscn")
 const PICKUP_SCENE: PackedScene = preload("res://items/pickup.tscn")
 const CHEST_SCENE: PackedScene = preload("res://missions/mining/chest.tscn")
+const TELEPORTER_SCENE: PackedScene = preload("res://missions/mining/teleporter.tscn")
 const SPIKES_SCENE: PackedScene = preload("res://missions/mining/spikes.tscn")
 const DEATH_SCENE: PackedScene = preload("res://missions/death_screen.tscn")
 const TILE: int = 16
@@ -25,6 +29,8 @@ const CHEST_CHANCE: float = 0.45
 ## Loot is the most valuable of this many random picks. More picks means better loot.
 const ENEMY_PICKS: int = 2
 const CHEST_PICKS: int = 5
+## How long the light beam lasts when you teleport.
+const TELEPORT_SECONDS: float = 0.6
 const SPIKES_CHANCE: float = 0.6
 
 ## How many caves.
@@ -39,9 +45,16 @@ const SPIKES_CHANCE: float = 0.6
 @export_range(0.0, 1.0) var start_depth: float = 0.0
 ## Enemy scene -> how common it is.
 @export var enemy_list: Dictionary[PackedScene, int] = {LEAPER_SCENE: 1}
+## The mini boss of the last cave, and what it drops.
+@export var boss_scene: PackedScene = preload("res://enemies/boulder_boss.tscn")
+@export var boss_health: float = 26.0
+@export var boss_helpers: int = 2
+@export var boss_reward: ItemData = preload("res://items/titan_core.tres")
 
 var rooms: Array[MineRoom] = []
 var current_room: MineRoom = null
+## The tiles of the last cave where a helper of the boss can appear.
+var helper_tiles: Array[Vector2i] = []
 var camera_tween: Tween = null
 
 @onready var rocks: Node2D = $Rocks
@@ -63,6 +76,9 @@ func _ready() -> void:
 		ore_per_room = mission.ore_per_room
 		start_depth = mission.start_depth
 		enemy_list = mission.enemies
+		boss_scene = mission.boss
+		boss_health = mission.boss_health
+		boss_helpers = mission.boss_helpers
 
 	rooms = MineRoom.make_map(room_count, start_depth)
 	var whole: Rect2 = rooms[0].area()
@@ -115,7 +131,8 @@ func build_room(room: MineRoom) -> void:
 	var noise: FastNoiseLite = FastNoiseLite.new()
 	noise.seed = randi()
 	noise.frequency = 0.12
-	var shape: int = randi() % MineRoom.SHAPES
+	# The boss cave has pillars to hide behind, until it breaks them.
+	var shape: int = 0 if room.is_last else randi() % MineRoom.SHAPES
 
 	var solid: Array[Vector2i] = []
 	var empty: Array[Vector2i] = []
@@ -142,8 +159,11 @@ func build_room(room: MineRoom) -> void:
 	add_ore_and_rocks(room, solid, empty)
 	if room.steps == 0:
 		return
-	add_room_enemies(room, empty)
-	if randf() < SPIKES_CHANCE:
+	if room.is_last:
+		add_boss(room, empty)
+	else:
+		add_room_enemies(room, empty)
+	if not room.is_last and randf() < SPIKES_CHANCE:
 		add_spikes(room, empty)
 	if room.is_last or randf() < CHEST_CHANCE:
 		room.chest = CHEST_SCENE.instantiate()
@@ -151,6 +171,8 @@ func build_room(room: MineRoom) -> void:
 		room.chest.position = tile_center(room.first_tile() + Vector2i(20, 11))
 		room.chest.used.connect(open_chest.bind(room.chest))
 		add_child(room.chest)
+		# Under the enemies, so a big one can stand on it.
+		move_child(room.chest, enemies.get_index())
 
 
 func near_door(room: MineRoom, tile: Vector2i, reach: float) -> bool:
@@ -185,8 +207,6 @@ func add_room_enemies(room: MineRoom, empty: Array[Vector2i]) -> void:
 	# Few enemies close to the ship, and more and more as you go deeper.
 	var amount: float = lerpf(enemies_per_room.x, enemies_per_room.y, room.progress)
 	var left: int = clampi(roundi(amount + randf_range(-0.5, 0.5)), enemies_per_room.x, enemies_per_room.y)
-	if room.is_last:
-		left += 1
 	var used: Array[Vector2i] = []
 	empty.shuffle()
 	for tile: Vector2i in empty:
@@ -198,12 +218,86 @@ func add_room_enemies(room: MineRoom, empty: Array[Vector2i]) -> void:
 			continue
 		used.append(tile)
 		left -= 1
-		var enemy: Enemy = add_enemy(pick_enemy(), tile_center(room.first_tile() + tile))
-		enemy.home = room.area().grow(-TILE)
-		# It sleeps until you come in.
-		enemy.process_mode = Node.PROCESS_MODE_DISABLED
-		room.enemies.append(enemy)
-		enemy.tree_exiting.connect(func() -> void: room.enemies.erase(enemy))
+		put_in_room(room, add_enemy(pick_enemy(), tile_center(room.first_tile() + tile)), TILE)
+
+
+## The boss waits with its helpers, as far from the opening as it can, but not on the chest.
+func add_boss(room: MineRoom, empty: Array[Vector2i]) -> void:
+	var door: Vector2i = MineRoom.door_tile(room.doors[0])
+	var best: Vector2i = Vector2i(20, 7)
+	var best_distance: float = -1.0
+	for tile: Vector2i in empty:
+		var distance: float = tile.distance_to(door)
+		if distance > best_distance and tile.distance_to(Vector2i(20, 11)) > 4.0 and has_space(empty, tile):
+			best = tile
+			best_distance = distance
+	var boss: BoulderBoss = add_enemy(boss_scene, tile_center(room.first_tile() + best))
+	boss.health = boss_health
+	boss.full_health = boss_health
+	boss.threw_boulder.connect(add_boulder)
+	boss.threw_small_boulder.connect(add_small_boulder)
+	boss.called_helpers.connect(_on_boss_called_helpers.bind(room))
+	boss.defeated.connect(_on_boss_defeated.bind(room))
+	# It is wider than the others, so it stays further from the walls.
+	put_in_room(room, boss, TILE + 23)
+	for tile: Vector2i in empty:
+		if not near_door(room, tile, SAFE_TILES) and tile.distance_to(best) > 3.0 and has_space(empty, tile):
+			helper_tiles.append(room.first_tile() + tile)
+	add_helpers(room)
+
+
+## Adds small enemies until the boss has all its helpers, and returns the new ones.
+func add_helpers(room: MineRoom) -> Array[RockMite]:
+	var added: Array[RockMite] = []
+	helper_tiles.shuffle()
+	for tile: Vector2i in helper_tiles:
+		# The boss is in the list too, so it is one more.
+		if room.enemies.size() >= boss_helpers + 1:
+			break
+		var where: Vector2 = tile_center(tile)
+		# Never on top of you, or on top of each other.
+		if where.distance_to(player.position) < SAFE_TILES * TILE or room.enemies.any(func(other: Enemy) -> bool: return other.position.distance_to(where) < 3.0 * TILE):
+			continue
+		var helper: RockMite = add_enemy(HELPER_SCENE, where)
+		put_in_room(room, helper, TILE)
+		added.append(helper)
+	return added
+
+
+func _on_boss_called_helpers(room: MineRoom) -> void:
+	for helper: RockMite in add_helpers(room):
+		helper.process_mode = Node.PROCESS_MODE_INHERIT
+		helper.rise()
+
+
+func _on_boss_defeated(where: Vector2, room: MineRoom) -> void:
+	drop_item(boss_reward, where)
+	remove_stones()
+	for enemy: Enemy in room.enemies:
+		if enemy is RockMite:
+			enemy.crumble()
+	add_teleporter(room)
+
+
+## The reward for beating the boss: a short way home. It appears above the chest,
+## and waits for you, so you can take all the loot first.
+func add_teleporter(room: MineRoom) -> void:
+	var teleporter: InteractZone = TELEPORTER_SCENE.instantiate()
+	teleporter.position = tile_center(room.first_tile() + Vector2i(20, 7))
+	teleporter.used.connect(teleport_home.bind(teleporter))
+	# Wait for the end of the frame: new areas can't be added in the middle of a collision.
+	add_child.call_deferred(teleporter)
+	# Under the player.
+	move_child.call_deferred(teleporter, enemies.get_index())
+
+
+## "edge" is how far from the border of the cave it must stay.
+func put_in_room(room: MineRoom, enemy: Enemy, edge: float) -> void:
+	enemy.home = room.area().grow(-edge)
+	# It sleeps until you come in.
+	enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	room.enemies.append(enemy)
+	enemy.tree_exiting.connect(func() -> void: room.enemies.erase(enemy))
 
 
 ## True when the eight tiles around it are empty too. Big enemies need the room.
@@ -250,8 +344,16 @@ func add_enemy(enemy_scene: PackedScene, where: Vector2) -> Enemy:
 	return enemy
 
 
-func add_stone(where: Vector2, direction: Vector2, damage: int) -> void:
-	var stone: Stone = STONE_SCENE.instantiate()
+func add_boulder(where: Vector2, direction: Vector2, damage: int) -> void:
+	add_stone(where, direction, damage, BOULDER_SCENE)
+
+
+func add_small_boulder(where: Vector2, direction: Vector2, damage: int) -> void:
+	add_stone(where, direction, damage, SMALL_BOULDER_SCENE)
+
+
+func add_stone(where: Vector2, direction: Vector2, damage: int, scene: PackedScene = STONE_SCENE) -> void:
+	var stone: Stone = scene.instantiate()
 	stone.position = where
 	stone.direction = direction
 	stone.damage = damage
@@ -289,6 +391,14 @@ func leave_room(room: MineRoom) -> void:
 	for enemy: Enemy in room.enemies:
 		enemy.recover()
 		enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	# The boss gets its helpers back too, but not if you already beat it.
+	if room.enemies.any(func(enemy: Enemy) -> bool: return enemy is BoulderBoss):
+		add_helpers(room)
+	remove_stones()
+
+
+## Nothing that was thrown stays in the air.
+func remove_stones() -> void:
 	for node: Node in get_children():
 		if node is Stone:
 			node.queue_free()
@@ -371,6 +481,25 @@ func tile_center(tile: Vector2i) -> Vector2:
 func _on_exit_used() -> void:
 	GameState.finish_mission()
 	get_tree().change_scene_to_file("res://ship/ship.tscn")
+
+
+## A light beam takes you away, then the trip ends like at the ship.
+func teleport_home(teleporter: InteractZone) -> void:
+	# Only once, and you can't walk away.
+	teleporter.set_process_unhandled_input(false)
+	player.set_physics_process(false)
+	player.position = teleporter.position
+	var beam: ColorRect = ColorRect.new()
+	beam.color = Color(0.5, 0.9, 1.0, 0.6)
+	beam.size = Vector2(28, 400)
+	beam.position = teleporter.position - Vector2(14, 390)
+	add_child(beam)
+	var tween: Tween = create_tween().set_parallel()
+	tween.tween_property(player, "scale", Vector2(0.1, 2.5), TELEPORT_SECONDS).set_ease(Tween.EASE_IN)
+	tween.tween_property(player, "position:y", teleporter.position.y - 60.0, TELEPORT_SECONDS).set_ease(Tween.EASE_IN)
+	tween.tween_property(beam, "color:a", 0.0, TELEPORT_SECONDS)
+	await tween.finished
+	_on_exit_used()
 
 
 func _on_player_died() -> void:

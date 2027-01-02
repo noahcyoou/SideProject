@@ -16,6 +16,8 @@ rooms = 8
 enemies_per_room = Vector2i(2, 4)
 ore_per_room = Vector2i(2, 4)
 start_depth = 0.3
+boss_health = 40.0
+boss_helpers = 3
 enemies = Dictionary[PackedScene, int]({
 ExtResource("2"): 2,
 ExtResource("3"): 2,
